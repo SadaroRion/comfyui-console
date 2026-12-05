@@ -4,6 +4,9 @@
   shape  = 脸 / 发型 / 眼睛 / 耳 / 尾 / 身材（换装时不动）
   outfit = 头饰 / 衣服 / 裙 / 袜 / 鞋 / 配饰（换装时整体替换）
 
+前面 8 个是 AI 娘（带角色触发词，配 anima LoRA 用）；
+后面 8 个是通用美少女（不带触发词，纯外形描述，任何动漫基座都能画）。
+
 想加角色：往 CHARS 里加一项，键名就是界面上显示的名字。
 """
 
@@ -53,4 +56,24 @@ CHARS = {'deepseek': {'shape': 'deepseek, 1girl, solo, blue hair, gradient hair,
           'outfit': 'black crown, gold crescent, gold ring, bat wings, black hair bow, black '
                     'dress, wine red high collar, black lace choker, off shoulder, gold chain, '
                     'high-low skirt, red lining, frills, thigh strap, black pantyhose, black mary '
-                    'janes'}}
+                    'janes'},
+ '黑长直': {'shape': '1girl, solo, long straight black hair, black eyes, fair skin, slender, natural '
+                  'light smile',
+         'outfit': 'black dress, white collar, long sleeves, black shoes'},
+ '金发双马尾': {'shape': '1girl, solo, blonde hair, twintails, blue eyes, bright eyes, cheerful',
+           'outfit': 'white blouse, plaid skirt, ribbon, knee socks, loafers'},
+ '银发三无': {'shape': '1girl, solo, silver hair, long hair, blue eyes, expressionless, pale skin, '
+                   'quiet',
+          'outfit': 'black dress, white frilled collar, long sleeves, black boots'},
+ '粉发元气': {'shape': '1girl, solo, pink hair, twin braids, red eyes, wide smile, energetic',
+          'outfit': 'sporty jacket, t-shirt, pleated skirt, sneakers'},
+ '红发御姐': {'shape': '1girl, solo, red hair, wavy hair, mature female, tall, amber eyes, confident '
+                   'smile',
+          'outfit': 'white blouse, black pencil skirt, blazer, heels'},
+ '短发运动系': {'shape': '1girl, solo, short hair, brown hair, brown eyes, sporty, fit body',
+           'outfit': 'hoodie, shorts, sports shoes, wristband'},
+ '白毛娇小': {'shape': '1girl, solo, white hair, long hair, petite, red eyes, soft expression, fair '
+                   'skin',
+          'outfit': 'white dress, frilled hem, white socks, mary janes'},
+ '紫发兽耳': {'shape': '1girl, solo, purple hair, medium hair, animal ears, tail, violet eyes, playful',
+          'outfit': 'hoodie dress, thighhighs, sneakers, choker'}}
