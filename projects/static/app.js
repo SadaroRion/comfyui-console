@@ -8,7 +8,7 @@ let MODELS = null;   // /api/models 缓存（模型槽位下拉的选项来源�
 let CURRENT_TAB = 't2i';          // /api/builder 的数据
 let WF_META = {};            // workflowId -> meta
 const SEG = { quality: '', character: '', outfit: '', scene: '', lighting: '' };
-const SEG_NAMES = ['quality', 'character', 'outfit', 'action', 'scene', 'lighting'];
+const SEG_NAMES = ['quality', 'count', 'character', 'outfit', 'action', 'scene', 'lighting'];
 
 /* ---------------------------------------------------------------- 基础 */
 async function api(url, opt) {
@@ -253,13 +253,17 @@ async function loadBuilder() {
   });
 
   renderChips('quality', [{ t: d.quality, zh: '默认画质串' }].concat((d.lib && d.lib.quality) || []));
+  renderChips('count', ((d.lib && d.lib.count) || []));
   renderChips('character', (d.chars || []).map((c) => ({ t: c.shape, zh: `${c.key}`, keep: true })));
+  renderChar2(d.chars || []);
   renderChips('outfit', d.lib.outfit || []);
   renderChips('action', d.lib.action || []);
   renderChips('scene', d.lib.scene || []);
   renderChips('lighting', d.lib.lighting || []);
 
-  SEG_NAMES.forEach((k) => { SEG[k] = ($('seg-' + k).value || '').trim(); });
+  SEG_NAMES.forEach((k) => { const el = $('seg-' + k); SEG[k] = ((el && el.value) || '').trim(); });
+  const c2 = $('char2');
+  SEG.character2 = (c2 && c2.value) ? ((c2.selectedOptions[0] || {}).dataset ? (c2.selectedOptions[0].dataset.shape || '') : '') : '';
   window.__extra = d.extra || {};
   updateLocalDictNote();
   renderDetail(d.action_detail || {});
@@ -365,7 +369,7 @@ function bindDetailButtons() {
 }
 
 /* ---------------- 中文转英文 ---------------- */
-const SEG_ZH = { quality: '画质', character: '角色', outfit: '服装', action: '动作', scene: '场景', lighting: '光线' };
+const SEG_ZH = { quality: '画质', count: '人数', character: '角色', outfit: '服装', action: '动作', scene: '场景', lighting: '光线' };
 
 function renderWordgen(data) {
   const box = $('wgResults');
@@ -545,8 +549,15 @@ function removeTag(text, tag) {
 }
 
 /* --------- 生成器 -> 正向提示词框，实时同步（修「点了词条却没生效」） --------- */
+function syncChar2() {
+  const c2 = $('char2');
+  const opt = c2 && c2.selectedOptions ? c2.selectedOptions[0] : null;
+  SEG.character2 = (c2 && c2.value && opt && opt.dataset) ? (opt.dataset.shape || '') : '';
+}
+
 function syncToMain() {
   if (typeof refreshDetailState === 'function') refreshDetailState();
+  syncChar2();
   const text = composePrompt();
   if (!text) return;
   const box = $('prompt');
@@ -556,11 +567,53 @@ function syncToMain() {
   if (cnt) cnt.textContent = `${text.length} 字符`;
 }
 
-function composePrompt() {
-  return SEG_NAMES
-    .map((k) => (SEG[k] || '').trim().replace(/^[,\s]+|[,\s]+$/g, ''))
-    .filter(Boolean)
+function isMulti() {
+  const c = (SEG.count || '').toLowerCase();
+  return /2girls|3girls|multiple|group|couple|1boy/.test(c);
+}
+
+function stripSolo(text) {
+  return (text || '')
+    .split(',')
+    .map((x) => x.trim())
+    .filter((x) => x && x !== '1girl' && x !== 'solo')
     .join(', ');
+}
+
+function renderChar2(chars) {
+  const sel = $('char2');
+  if (!sel) return;
+  const keep = sel.value;
+  sel.innerHTML = '<option value="">不加（只画上面这个）</option>';
+  chars.forEach((c) => {
+    const o = document.createElement('option');
+    o.value = c.key;
+    o.textContent = c.key;
+    o.dataset.shape = c.shape;
+    sel.appendChild(o);
+  });
+  if (keep) sel.value = keep;
+  sel.onchange = () => { syncToMain(); };
+}
+
+function composePrompt() {
+  const multi = isMulti();
+  const parts = [];
+  SEG_NAMES.forEach((k) => {
+    let v = (SEG[k] || '').trim().replace(/^[,\s]+|[,\s]+$/g, '');
+    if (k === 'character' && multi) {
+      v = stripSolo(v);
+      if (v) parts.push(v);
+      // 第二角色必须紧跟主角色，且同样去掉 solo
+      const v2 = stripSolo((SEG.character2 || '').trim());
+      if (v2) parts.push(v2);
+      return;
+    }
+    if (!v) return;
+    if (multi && k === 'character2') return;
+    if (v) parts.push(v);
+  });
+  return parts.join(', ');
 }
 
 function updateComposed() {

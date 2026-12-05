@@ -360,3 +360,12 @@ textarea:focus, input:focus, select:focus {
 .wg-book { margin-left: 4px; padding: 3px 6px; border-radius: 8px; border: 1px solid var(--line);
   background: var(--card); color: var(--ink); font-size: 12px; font-family: inherit; }
 .wg-book option:disabled { color: var(--muted); }
+
+/* 人数段 · 第二个角色 */
+.char2-row { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.char2-label { font-size: 13px; color: var(--muted, #8a97ad); white-space: nowrap; }
+.char2-row select {
+  flex: 1; padding: 8px 10px; border-radius: 10px;
+  border: 1px solid var(--line, #e3e8f2); font-family: inherit; font-size: 13px;
+  background: #fff; color: var(--ink, #24304a);
+}

@@ -128,6 +128,13 @@ ACTION_DETAIL = {
 }
 
 LIB = {
+    "count": [
+        {"t": "1girl, solo", "zh": "单人"},
+        {"t": "2girls, multiple girls, two people", "zh": "双人"},
+        {"t": "3girls, multiple girls", "zh": "三人"},
+        {"t": "multiple girls, group, crowd", "zh": "群像"},
+        {"t": "1boy, 1girl, couple", "zh": "男女两人"},
+    ],
     "outfit": [
         {"t": "maid outfit, white apron, maid headdress", "zh": "女仆装（原装）"},
         {"t": "bath towel, short towel, towel around body, bare shoulders", "zh": "浴巾裹身"},
@@ -509,7 +516,23 @@ def save_word(zh: str, t: str, seg: str, extra: bool = False, target_book: str =
 
 
 def compose(sections: dict) -> str:
-    """后端侧的拼装（与前端逻辑一致），用于校验与「直接可用」。"""
-    order = ["quality", "character", "outfit", "action", "scene", "lighting"]
-    parts = [(sections.get(k) or "").strip(" ,") for k in order]
-    return ", ".join(p for p in parts if p)
+    """后端侧的拼装（与前端逻辑一致），用于校验与「直接可用」。
+
+    多人（count 里出现 2girls / 3girls / multiple / group / couple）时，
+    会把角色卡自带的 1girl / solo 去掉——否则模型只会画一个人。
+    """
+    order = ["quality", "count", "character", "character2",
+             "outfit", "action", "scene", "lighting"]
+    count = (sections.get("count") or "").strip(" ,")
+    multi = any(w in count for w in ("2girls", "3girls", "multiple", "group", "couple", "1boy"))
+    parts = []
+    for k in order:
+        v = (sections.get(k) or "").strip(" ,")
+        if not v:
+            continue
+        if k in ("character", "character2") and multi:
+            tags = [x.strip() for x in v.split(",")]
+            v = ", ".join(x for x in tags if x and x not in ("1girl", "solo"))
+        if v:
+            parts.append(v)
+    return ", ".join(parts)
