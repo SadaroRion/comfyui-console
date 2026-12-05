@@ -15,14 +15,23 @@ import sys
 ANIMA_SCRIPT = (os.environ.get("ANIMA_SCRIPT") or "").strip()
 ZH2EN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "zh2en.json")
 
-# ---- 本地扩展词典（不进 git）----
-# 词条文件：projects/zh2en_local.json      → 已在 .gitignore 里
-# 开关文件：projects/local_dict.on              → 同样在 .gitignore 里
-# 环境变量：COMFY_LOCAL_DICT=1          → 临时开启
-# 默认关闭：配置缺失、开关没开，一律当作没有这本词典。
+# ---- 三本词典 ----
+# 1) 普通词典 projects/zh2en.json          → 进 git，人人可用
+# 2) 擦边词典 projects/zh2en_risque.json   → 本地文件（.gitignore 排除），显示为粉色词条
+# 3) 深层词典 projects/zh2en_deep.json    → 本地文件（.gitignore 排除），只用于「中文转英文」查词
+#
+# 档位由高到低：deep > risque > normal。用下面两种方式切换：
+#   环境变量 COMFY_LEXICON=risque
+#   文件     projects/lexicon_level.txt（内容写 normal / risque / deep）
 _HERE = os.path.dirname(os.path.abspath(__file__))
-LOCAL_DICT_FILE = os.path.join(_HERE, "zh2en_local.json")
+LOCAL_DICT_FILE = os.path.join(_HERE, "zh2en_local.json")   # 旧文件名，兼容用
 LOCAL_DICT_SWITCH = os.path.join(_HERE, "local_dict.on")
+RISQUE_FILE = os.path.join(_HERE, "zh2en_risque.json")
+RISQUE_SWITCH = os.path.join(_HERE, "risque.on")
+DEEP_FILE = os.path.join(_HERE, "zh2en_deep.json")
+DEEP_SWITCH = os.path.join(_HERE, "deep.on")
+LEVEL_FILE = os.path.join(_HERE, "lexicon_level.txt")
+LEVELS = ("normal", "risque", "deep")
 LOCAL_DICT_SEGS = ("quality", "outfit", "action", "scene", "lighting")
 
 # ---- 风险拦截规则（出图前检查提示词）----
@@ -30,12 +39,34 @@ LOCAL_DICT_SEGS = ("quality", "outfit", "action", "scene", "lighting")
 RISK_RULES = os.path.join(_HERE, "risk_rules.json")
 
 
+def lexicon_level() -> str:
+    """当前词典档位：normal / risque / deep。
+
+    优先级：环境变量 COMFY_LEXICON > lexicon_level.txt > 开关文件 > normal。
+    任何异常都退回 normal，绝不让启动挂掉。
+    """
+    env = (os.environ.get("COMFY_LEXICON") or "").strip().lower()
+    if env in LEVELS:
+        return env
+    try:
+        if os.path.exists(LEVEL_FILE):
+            with open(LEVEL_FILE, "r", encoding="utf-8") as f:
+                v = (f.read() or "").strip().lower()
+            if v in LEVELS:
+                return v
+    except Exception:
+        pass
+    # 兼容旧开关：local_dict.on 与 risque.on 都算「擦边」，deep.on 算满级
+    if os.path.exists(DEEP_SWITCH):
+        return "deep"
+    if os.path.exists(RISQUE_SWITCH) or os.path.exists(LOCAL_DICT_SWITCH):
+        return "risque"
+    return "normal"
+
+
 def local_dict_enabled() -> bool:
-    """开关：环境变量 or 本地的 local_dict.on 文件。两者都不在就是关。"""
-    env = (os.environ.get("COMFY_LOCAL_DICT") or "").strip().lower()
-    if env in ("1", "true", "on", "yes"):
-        return True
-    return os.path.exists(LOCAL_DICT_SWITCH)
+    """兼容旧接口：是否加载了本地扩展（擦边及以上）。"""
+    return lexicon_level() in ("risque", "deep")
 
 # 画质前缀（与 anima出图.py 的 QUALITY_PREFIX 一致）
 QUALITY = "masterpiece, best quality, score_7, none"
@@ -227,6 +258,45 @@ def _load_local_dict_raw() -> dict:
         return {}
 
 
+def _read_lexicon(path: str) -> dict:
+    """通用：读一本 {段:{中文:英文}} 词典，跳过 _ 开头的注释键，坏文件返回空。"""
+    if not os.path.exists(path):
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+    except Exception:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    out = {}
+    for seg, mapping in data.items():
+        if seg.startswith("_") or not isinstance(mapping, dict):
+            continue
+        pairs = {k: v for k, v in mapping.items() if not k.startswith("_") and k and isinstance(v, str) and v.strip()}
+        if pairs:
+            out[seg] = pairs
+    return out
+
+
+def _load_risque() -> dict:
+    """擦边词典（档位 >= risque 才读）。"""
+    if lexicon_level() not in ("risque", "deep"):
+        return {}
+    return _read_lexicon(RISQUE_FILE)
+
+
+def _load_deep() -> dict:
+    """深层词典（档位 == deep 才读）。只用于中文转英文，不进 chip。"""
+    if lexicon_level() != "deep":
+        return {}
+    return _read_lexicon(DEEP_FILE)
+
+
+def _count(dic: dict) -> int:
+    return sum(len(v) for v in dic.values() if isinstance(v, dict))
+
+
 def _merged_lib() -> dict:
     """内置 LIB + 用户词典，按段合并并按英文去重（同 t 只留先出现的）。"""
     merged = {k: [dict(x) for x in v] for k, v in LIB.items()}
@@ -239,10 +309,11 @@ def _merged_lib() -> dict:
                 continue
             merged[seg].append({"t": t, "zh": zh})
             seen.add(t)
-    # 本地 本地扩展词典（启用时）并进同一批 chips，但打上 extra 标记，前端描边区分
+    # 擦边词典（档位 >= risque）并进 chips，打 extra 标记，前端用粉色描边区分。
+    # 深层词典故意不并进 chips：条目太多（上千条），只留给「中文转英文」查词用。
     for _seg in LOCAL_DICT_SEGS:
         merged.setdefault(_seg, [])
-    for seg, mapping in _load_local_dict().items():
+    for seg, mapping in _load_risque().items():
         if seg not in merged:
             continue
         seen = {x["t"] for x in merged[seg]}
@@ -279,9 +350,16 @@ def builder_payload() -> dict:
         "chars_source": ("builtin" if char_list else ""),
         "dict_size": sum(len(v) for v in _load_zh2en().values()),
         "extra": {
-            "enabled": local_dict_enabled(),
-            "loaded": sum(len(v) for v in _load_local_dict().values()),
-            "file_exists": os.path.exists(LOCAL_DICT_FILE),
+            "level": lexicon_level(),
+            "normal": sum(len(v) for v in _load_zh2en().values()),
+            "risque": {
+                "file_exists": os.path.exists(RISQUE_FILE),
+                "loaded": _count(_load_risque()),
+            },
+            "deep": {
+                "file_exists": os.path.exists(DEEP_FILE),
+                "loaded": _count(_load_deep()),
+            },
         },
     }
 
@@ -299,9 +377,9 @@ def wordgen(text: str, seg_hint: str = "") -> dict:
         return result
 
     dic = _load_zh2en()
-    extra_dic = _load_local_dict()
-    if extra_dic:
-        for seg, mapping in extra_dic.items():
+    # 擦边 / 深层两层按档位叠加：normal 只有普通词典；risque 加擦边；deep 再加深层
+    for layer in (_load_risque(), _load_deep()):
+        for seg, mapping in layer.items():
             dic.setdefault(seg, {})
             for zh, t in mapping.items():
                 dic[seg].setdefault(zh, t)
@@ -367,11 +445,11 @@ def wordgen(text: str, seg_hint: str = "") -> dict:
     return result
 
 
-def save_word(zh: str, t: str, seg: str, extra: bool = False) -> dict:
+def save_word(zh: str, t: str, seg: str, extra: bool = False, target_book: str = "") -> dict:
     """把一条中文→英文写进词典（英文重复的跳过，中文已存在的覆盖）。
 
-    extra=True 时写进本地专用文件 zh2en_local.json（不进 git）；
-    该词典没启用时拒绝写入，避免主人以为存进去了其实没生效。
+    target_book：normal（默认）/ risque / deep，决定存进哪一本。
+    extra=True 是老接口，等价于 target_book="risque"。
     """
     zh = (zh or "").strip()
     t = (t or "").strip().strip(",")
@@ -381,11 +459,24 @@ def save_word(zh: str, t: str, seg: str, extra: bool = False) -> dict:
     if seg not in LOCAL_DICT_SEGS:
         return {"ok": False, "error": "段不对，只能是 quality/outfit/action/scene/lighting"}
 
-    if extra:
-        if not local_dict_enabled():
-            return {"ok": False, "error": "本地 本地扩展词典没启用（先建 projects/local_dict.on 或设 COMFY_LOCAL_DICT=1 再重启）"}
-        target = LOCAL_DICT_FILE
-        dic = _load_local_dict_raw()
+    book = (target_book or "").strip().lower()
+    if not book:
+        book = "risque" if extra else "normal"
+    if book not in ("normal", "risque", "deep"):
+        return {"ok": False, "error": "target_book 只能是 normal / risque / deep"}
+
+    lv = lexicon_level()
+    if book == "risque" and lv not in ("risque", "deep"):
+        return {"ok": False, "error": "擦边词典没启用（先建 projects/risque.on，或把 projects/lexicon_level.txt 写成 risque）"}
+    if book == "deep" and lv != "deep":
+        return {"ok": False, "error": "深层词典没启用（先建 projects/deep.on，或把 projects/lexicon_level.txt 写成 deep）"}
+
+    if book == "risque":
+        target = RISQUE_FILE
+        dic = _read_lexicon(RISQUE_FILE)
+    elif book == "deep":
+        target = DEEP_FILE
+        dic = _read_lexicon(DEEP_FILE)
     else:
         target = ZH2EN
         dic = _load_zh2en()
@@ -412,7 +503,7 @@ def save_word(zh: str, t: str, seg: str, extra: bool = False) -> dict:
         return {"ok": False, "error": f"写词典失败：{e}"}
     return {
         "ok": True, "zh": zh, "t": t, "seg": seg, "replaced": old,
-        "extra": bool(extra),
+        "book": book, "extra": book != "normal",
         "total": sum(len(v) for k, v in dic.items() if not k.startswith("_")),
     }
 

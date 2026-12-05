@@ -34,3 +34,10 @@ _uv.log
 outputs_old/
 projects/*.on.hidden
 projects/*.on
+
+# 本地三本词典的擦边/深层两本 + 档位文件（永不入库）
+projects/zh2en_risque.json
+projects/zh2en_deep.json
+projects/risque.on
+projects/deep.on
+projects/lexicon_level.txt

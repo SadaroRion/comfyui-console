@@ -356,3 +356,7 @@ textarea:focus, input:focus, select:focus {
 }
 
 .path-note { margin-top: 6px; color: #6b7891; font-size: 12px; line-height: 1.6; }
+
+.wg-book { margin-left: 4px; padding: 3px 6px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--card); color: var(--ink); font-size: 12px; font-family: inherit; }
+.wg-book option:disabled { color: var(--muted); }

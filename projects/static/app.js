@@ -260,7 +260,7 @@ async function loadBuilder() {
   renderChips('lighting', d.lib.lighting || []);
 
   SEG_NAMES.forEach((k) => { SEG[k] = ($('seg-' + k).value || '').trim(); });
-  window.__extra = d.extra || { enabled: false, loaded: 0 };
+  window.__extra = d.extra || {};
   updateLocalDictNote();
   renderDetail(d.action_detail || {});
   updateComposed();
@@ -408,18 +408,27 @@ function makeWordCard({ seg, t, zh, note, unmatched }) {
   const acts = document.createElement('div');
   acts.className = 'wg-actions';
 
-  // 只有本地扩展词典启用时，才多给一个"写进本地词典"的勾选
-  let chkLocal = null;
-  if (window.__extra && window.__extra.enabled) {
-    const lab = document.createElement('label');
-    lab.className = 'wg-extra';
-    lab.title = '勾上 = 写进本地专用词典 zh2en_local.json（不进 git）；不勾 = 写进普通词典';
-    chkLocal = document.createElement('input');
-    chkLocal.type = 'checkbox';
-    lab.appendChild(chkLocal);
-    lab.appendChild(document.createTextNode('存到本地词典'));
-    acts.appendChild(lab);
-  }
+  // 存进哪一本：普通（进 git）/ 擦边 / 深层（后两本本地、不进 git，需先开档位）
+  const ex = window.__extra || {};
+  const lv = ex.level || 'normal';
+  const lab = document.createElement('label');
+  lab.className = 'wg-extra';
+  lab.title = '普通词典会进 git；擦边与深层是本地词典，不进 git';
+  const selBook = document.createElement('select');
+  selBook.className = 'wg-book';
+  [
+    ['normal', '存进普通词典'],
+    ['risque', '存进擦边词典' + (lv === 'risque' || lv === 'deep' ? '' : '（未启用）')],
+    ['deep', '存进深层词典' + (lv === 'deep' ? '' : '（未启用）')],
+  ].forEach(([v, txt]) => {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = txt;
+    o.disabled = txt.indexOf('未启用') >= 0;
+    selBook.appendChild(o);
+  });
+  lab.appendChild(selBook);
+  acts.appendChild(lab);
 
   const bSave = document.createElement('button');
   bSave.className = 'btn sm';
@@ -432,11 +441,12 @@ function makeWordCard({ seg, t, zh, note, unmatched }) {
     try {
       const r = await api('/api/wordgen/save', {
         method: 'POST',
-        body: JSON.stringify({ zh: zh || (t || '').slice(0, 12), t: ta.value.trim(), seg, extra: !!(chkLocal && chkLocal.checked) }),
+        body: JSON.stringify({ zh: zh || (t || '').slice(0, 12), t: ta.value.trim(), seg, target_book: selBook.value }),
       });
       if (r.ok) {
         msg.className = 'wg-msg ok';
-        msg.textContent = (r.extra ? '已存进「本地词典」' : `已存进「${SEG_ZH[seg]}」`) + `，该词典共 ${r.total} 条`;
+        const bookName = { normal: '普通词典', risque: '擦边词典', deep: '深层词典' }[r.book] || '词典';
+        msg.textContent = `已存进「${SEG_ZH[seg]}」·${bookName}，该词典共 ${r.total} 条`;
         if (r.lib) renderChipsFromLib(r.lib);
       } else {
         msg.className = 'wg-msg err';
@@ -495,11 +505,15 @@ function updateLocalDictNote() {
     el.className = 'wg-note';
     host.parentNode.insertBefore(el, host);
   }
-  const n = window.__extra || { enabled: false, loaded: 0 };
-  el.textContent = n.enabled
-    ? `本地扩展词典：已启用，已加载 ${n.loaded} 条（勾「存到本地词典」写这里，不进 git）`
-    : '本地扩展词典：未启用（在 projects/ 建 local_dict.on 或设 COMFY_LOCAL_DICT=1 后重启即可开）';
-  el.classList.toggle('on', !!n.enabled);
+  const n = window.__extra || {};
+  const level = n.level || 'normal';
+  const rq = n.risque || {};
+  const dp = n.deep || {};
+  const bits = [`普通 ${n.normal || 0} 条`];
+  bits.push(rq.loaded ? `擦边 ${rq.loaded} 条` : '擦边未启用');
+  bits.push(dp.loaded ? `深层 ${dp.loaded} 条（只用于查词）` : '深层未启用');
+  el.textContent = `词典档位：${level}　·　${bits.join('　·　')}`;
+  el.classList.toggle('on', level !== 'normal');
 }
 
 function renderChipsFromLib(lib) {

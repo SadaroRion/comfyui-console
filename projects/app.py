@@ -206,7 +206,8 @@ class WordSaveIn(BaseModel):
     zh: str
     t: str
     seg: str
-    extra: bool = False      # true = 写进本地专用词典（不进 git）
+    extra: bool = False
+    target_book: str = ""      # true = 写进本地专用词典（不进 git）
 
 
 @app.get("/api/health")
@@ -359,7 +360,7 @@ def api_wordgen(w: WordIn):
 def api_wordgen_save(w: WordSaveIn):
     """把一条词条写进词典，成功后前端刷新词条按钮。"""
     try:
-        res = promptkit.save_word(w.zh, w.t, w.seg, extra=w.extra)
+        res = promptkit.save_word(w.zh, w.t, w.seg, extra=w.extra, target_book=w.target_book)
         if res.get("ok"):
             res["lib"] = promptkit._merged_lib()
         return res
