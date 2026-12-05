@@ -371,6 +371,47 @@ function bindDetailButtons() {
 /* ---------------- 中文转英文 ---------------- */
 const SEG_ZH = { quality: '画质', count: '人数', character: '角色', outfit: '服装', action: '动作', scene: '场景', lighting: '光线' };
 
+
+// ===== 抽屉段落折叠：点标题收起/展开，标题右侧显示已选 tag 数 =====
+const COLLAPSED_BY_DEFAULT = { quality: 1, count: 1, lighting: 1 };
+
+function segTagCount(key) {
+  const ta = $('seg-' + key);
+  if (!ta || !ta.value) return 0;
+  return ta.value.split(',').map((x) => x.trim()).filter(Boolean).length;
+}
+
+function refreshSegBadges() {
+  document.querySelectorAll('.drawer .seg[data-seg]').forEach((seg) => {
+    const key = seg.dataset.seg;
+    const h3 = seg.querySelector('h3');
+    if (!h3) return;
+    let badge = h3.querySelector('.seg-badge');
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'seg-badge';
+      h3.appendChild(badge);
+    }
+    const n = segTagCount(key);
+    badge.textContent = n ? n + ' 个' : '空';
+  });
+}
+
+function bindSegCollapse() {
+  document.querySelectorAll('.drawer .seg[data-seg]').forEach((seg) => {
+    const key = seg.dataset.seg;
+    const h3 = seg.querySelector('h3');
+    if (!h3 || h3.dataset.bound) return;
+    h3.dataset.bound = '1';
+    if (COLLAPSED_BY_DEFAULT[key]) seg.classList.add('collapsed');
+    h3.addEventListener('click', (e) => {
+      if (e.target.closest('button') || e.target.closest('select')) return;
+      seg.classList.toggle('collapsed');
+    });
+  });
+  refreshSegBadges();
+}
+
 // 把一串英文 tag 合并进某个段（去重），返回是否有新增
 function addTagsToSeg(seg, tagsText) {
   const ta = $('seg-' + seg);
@@ -1223,6 +1264,7 @@ function bindEvents() {
   await loadModels();
   loadPaths();
   await loadBuilder();
+  bindSegCollapse();
   await loadPresets();
   await loadHistory();
   $('charCount').textContent = `${$('prompt').value.length} 字符`;

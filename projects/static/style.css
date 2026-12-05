@@ -372,3 +372,67 @@ textarea:focus, input:focus, select:focus {
 
 .wg-fillall { margin: 8px 0 4px; }
 .wg-fillall .btn { width: 100%; }
+
+/* ===== 抽屉紧凑化：chips 限高 + 段落可折叠 ===== */
+.drawer-body .chips {
+  max-height: 82px;
+  overflow-y: auto;
+  padding-right: 2px;
+  margin-bottom: 6px;
+}
+.drawer-body .chips::-webkit-scrollbar { width: 6px; }
+.drawer-body .chips::-webkit-scrollbar-thumb { background: #d5dceb; border-radius: 3px; }
+.drawer-body .seg textarea { min-height: 40px; max-height: 88px; }
+.drawer-body .seg { padding-bottom: 10px; margin-bottom: 8px; }
+.drawer-body .seg h3 {
+  cursor: pointer;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.drawer-body .seg h3::before {
+  content: '▾';
+  font-size: 11px;
+  color: #98a4bb;
+  width: 10px;
+}
+.drawer-body .seg.collapsed h3::before { content: '▸'; }
+.drawer-body .seg h3 .seg-badge {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 400;
+  color: #6b7a94;
+  background: #eef2fa;
+  border-radius: 999px;
+  padding: 1px 8px;
+}
+.drawer-body .seg.collapsed .chips,
+.drawer-body .seg.collapsed textarea,
+.drawer-body .seg.collapsed .row,
+.drawer-body .seg.collapsed .detail { display: none; }
+.drawer-body .seg.collapsed { padding-bottom: 4px; margin-bottom: 4px; }
+
+/* ===== 高级参数折叠 ===== */
+.adv-params {
+  grid-column: 1 / -1;
+  border: 1px dashed var(--line, #e3e8f2);
+  border-radius: 10px;
+  padding: 6px 10px;
+  margin-top: 2px;
+}
+.adv-params > summary {
+  cursor: pointer;
+  font-size: 13px;
+  color: var(--ink, #24304a);
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
+.adv-params > summary::-webkit-details-marker { display: none; }
+.adv-params > summary::before { content: '▸'; color: #98a4bb; font-size: 11px; }
+.adv-params[open] > summary::before { content: '▾'; }
+.adv-params .adv-hint { font-size: 11px; color: var(--muted, #8a97ad); }
+.adv-params .grid2 { margin-top: 8px; }

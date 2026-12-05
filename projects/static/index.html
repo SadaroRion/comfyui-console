@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ComfyUI 控制台</title>
-<link rel="stylesheet" href="/static/style.css?v=20261205w">
+<link rel="stylesheet" href="/static/style.css?v=20261205z">
 </head>
 <body>
 
@@ -69,6 +69,9 @@
           <p class="pnote">turbo 模型 12 步够用；8 步更快，20 步以上收益很小</p>
         </div>
 
+        <details class="adv-params">
+          <summary>⚙ 高级参数（CFG / LoRA / 采样器 / 调度器）<span class="adv-hint">点开调整</span></summary>
+          <div class="grid2">
         <div class="prow">
           <label>引导强度 CFG</label>
           <input id="cfg" type="number" value="1.0" step="0.1" min="0.1" max="10">
@@ -92,6 +95,8 @@
           <select id="scheduler"></select>
           <p class="pnote">simple 配合 turbo 模型</p>
         </div>
+          </div>
+        </details>
 
         <div class="prow">
           <label>随机种子</label>
@@ -277,19 +282,19 @@
   <div class="drawer-body">
     <p class="seghint">每段都能写词、点词库追加。下面实时拼成一条英文提示词，点「填入」送进正向框。</p>
 
-    <div class="seg">
+    <div class="seg" data-seg="quality">
       <h3>画质 <span class="hint">固定前缀</span></h3>
       <div class="chips" id="chips-quality"></div>
       <textarea id="seg-quality" rows="2" spellcheck="false"></textarea>
     </div>
 
-    <div class="seg">
+    <div class="seg" data-seg="count">
       <h3>人数 <span class="hint">双人以上会自动去掉角色卡自带的 solo</span></h3>
       <div class="chips" id="chips-count"></div>
       <textarea id="seg-count" rows="2" spellcheck="false"></textarea>
     </div>
 
-    <div class="seg">
+    <div class="seg" data-seg="character">
       <h3>角色 <span class="hint">外形骨架，换了就不是这只娘</span></h3>
       <div class="chips" id="chips-character"></div>
       <textarea id="seg-character" rows="3" spellcheck="false"></textarea>
@@ -299,13 +304,13 @@
       </div>
     </div>
 
-    <div class="seg">
+    <div class="seg" data-seg="outfit">
       <h3>服装 <span class="hint">换装只动这一段</span></h3>
       <div class="chips" id="chips-outfit"></div>
       <textarea id="seg-outfit" rows="2" spellcheck="false"></textarea>
     </div>
 
-    <div class="seg">
+    <div class="seg" data-seg="action">
       <h3>动作 · 姿势 <span class="hint">独立一段；空着就由模型自由发挥</span>
         <button class="btn sm" id="btnDetail">精细调节</button>
       </h3>
@@ -320,26 +325,26 @@
       </div>
     </div>
 
-    <div class="seg">
+    <div class="seg" data-seg="scene">
       <h3>场景 <span class="hint">地点与环境（动作已挪到上一段）</span></h3>
       <div class="chips" id="chips-scene"></div>
       <textarea id="seg-scene" rows="2" spellcheck="false"></textarea>
     </div>
 
-    <div class="seg">
+    <div class="seg" data-seg="lighting">
       <h3>光线 <span class="hint">决定氛围，要跟场景配</span></h3>
       <div class="chips" id="chips-lighting"></div>
       <textarea id="seg-lighting" rows="2" spellcheck="false"></textarea>
     </div>
-  </div>
 
-  <div class="seg">
+  <div class="seg" data-seg="wordgen">
     <h3>中文转英文 <span class="hint">打中文，自动给英文 tag 并归到对应的段</span></h3>
     <div class="wg-row">
       <input id="wgInput" placeholder="贴一整句中文也行，例如：蓝发女仆在雪夜街道撑着伞回头">
       <button class="btn sm" id="btnWordgen">生成</button>
     </div>
     <div id="wgResults" class="wg-results"></div>
+  </div>
   </div>
 
   <div class="drawer-foot">
@@ -348,7 +353,7 @@
   </div>
 </aside>
 
-<script src="/static/app.js?v=20261205w"></script>
+<script src="/static/app.js?v=20261205z"></script>
   <!-- 本地深层标签抽屉：可选前端文件，不存在时 404 忽略 -->
   <link rel="stylesheet" href="/static/local_deep.css?v=1">
   <script src="/static/local_deep.js?v=1" defer></script>
