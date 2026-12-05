@@ -147,7 +147,21 @@ LIB = {
 
 
 def _load_chars() -> dict:
-    """从 anima出图.py 读角色卡；失败就返回空，前端降级为手填。"""
+    """读角色卡：优先内置 anima_cards.py；设了 ANIMA_SCRIPT 环境变量就用外部脚本。
+
+    两处都失败就返回空，前端自动降级为手填。
+    """
+    # 1) 内置角色卡（推荐，开箱可用）
+    try:
+        import anima_cards  # 同目录
+        chars = dict(getattr(anima_cards, "CHARS", {}) or {})
+        if chars:
+            return chars
+    except Exception:
+        pass
+    # 2) 外部脚本（可选，方便自己维护）
+    if not ANIMA_SCRIPT:
+        return {}
     try:
         spec = importlib.util.spec_from_file_location("_anima_card", ANIMA_SCRIPT)
         if spec is None or spec.loader is None:
@@ -262,7 +276,7 @@ def builder_payload() -> dict:
         "lib": _merged_lib(),
         "action_detail": ACTION_DETAIL,
         "chars": char_list,
-        "chars_source": ANIMA_SCRIPT if char_list else "",
+        "chars_source": ("builtin" if char_list else ""),
         "dict_size": sum(len(v) for v in _load_zh2en().values()),
         "extra": {
             "enabled": local_dict_enabled(),

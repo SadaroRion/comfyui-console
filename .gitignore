@@ -28,3 +28,9 @@ ComfyUI/
 Thumbs.db
 desktop.ini
 .DS_Store
+
+# 本地运行产物
+_uv.log
+outputs_old/
+projects/*.on.hidden
+projects/*.on
