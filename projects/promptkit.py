@@ -384,6 +384,16 @@ def wordgen(text: str, seg_hint: str = "") -> dict:
         return result
 
     dic = _load_zh2en()
+    # 内置词库（LIB）与精细调节（ACTION_DETAIL）也参与搜索，
+    # 否则「女仆装 / 比心 / 回眸 / 撑伞」这些界面里现成的词反而搜不到
+    for _seg, _items in LIB.items():
+        dic.setdefault(_seg, {})
+        for _it in _items:
+            dic[_seg].setdefault(_it["zh"], _it["t"])
+    for _gname, _items in ACTION_DETAIL.items():
+        dic.setdefault("action", {})
+        for _it in _items:
+            dic["action"].setdefault(_it["zh"], _it["t"])
     # 擦边 / 深层两层按档位叠加：normal 只有普通词典；risque 加擦边；deep 再加深层
     for layer in (_load_risque(), _load_deep()):
         for seg, mapping in layer.items():
@@ -422,6 +432,23 @@ def wordgen(text: str, seg_hint: str = "") -> dict:
                     break
             if matched:
                 break
+        # 精确匹配不上的，再试「片段是某个词条的子串」：
+        # 例如输入「雪夜」能命中词条「雪夜街道」，输入「蓝发」能命中「蓝色头发」
+        if not matched and n - i >= 2:
+            best = None          # (片段长度, seg, t, 完整键名)
+            for L in range(min(8, n - i), 1, -1):
+                piece = text[i:i + L]
+                for seg, mapping in dic.items():
+                    for key, val in mapping.items():
+                        # 只要输入片段是词条的一部分就算命中（雪夜 → 雪夜街道、女仆 → 女仆装（原装））
+                        if piece in key and (best is None or len(key) < best[3]):
+                            best = (L, seg, val, len(key), key)
+                if best:
+                    break        # 最长的那一段优先
+            if best:
+                hits.append((best[4], best[1], best[2]))
+                i += best[0]
+                matched = True
         if not matched:
             unknown.append(text[i])
             i += 1

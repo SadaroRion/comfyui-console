@@ -369,3 +369,6 @@ textarea:focus, input:focus, select:focus {
   border: 1px solid var(--line, #e3e8f2); font-family: inherit; font-size: 13px;
   background: #fff; color: var(--ink, #24304a);
 }
+
+.wg-fillall { margin: 8px 0 4px; }
+.wg-fillall .btn { width: 100%; }

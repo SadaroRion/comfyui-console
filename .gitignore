@@ -44,3 +44,4 @@ projects/lexicon_level.txt
 # 本地深层标签抽屉（前端代码也不入库）
 projects/static/local_deep.js
 projects/static/local_deep.css
+python.txt

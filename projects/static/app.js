@@ -371,6 +371,26 @@ function bindDetailButtons() {
 /* ---------------- 中文转英文 ---------------- */
 const SEG_ZH = { quality: '画质', count: '人数', character: '角色', outfit: '服装', action: '动作', scene: '场景', lighting: '光线' };
 
+// 把一串英文 tag 合并进某个段（去重），返回是否有新增
+function addTagsToSeg(seg, tagsText) {
+  const ta = $('seg-' + seg);
+  if (!ta) return false;
+  const merged = (ta.value || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const lower = new Set(merged.map((s) => s.toLowerCase()));
+  let added = 0;
+  (tagsText || '').split(',').map((s) => s.trim()).filter(Boolean).forEach((t) => {
+    const k = t.toLowerCase();
+    if (lower.has(k)) return;
+    lower.add(k);
+    merged.push(t);
+    added++;
+  });
+  if (!added) return false;
+  ta.value = merged.join(', ');
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
+}
+
 function renderWordgen(data) {
   const box = $('wgResults');
   box.innerHTML = '';
@@ -383,10 +403,31 @@ function renderWordgen(data) {
     box.appendChild(makeWordCard({ seg: data && data.seg || 'outfit', t: '', zh: data && data.input || '', note: '手动填写英文', unmatched: (data && data.unknown) || '' }));
     return;
   }
+  // 多个段时给一个「一键填入所有段」，省得一张张卡片点
+  if (data.groups.length > 1) {
+    const bar = document.createElement('div');
+    bar.className = 'wg-fillall';
+    const b = document.createElement('button');
+    b.className = 'btn';
+    b.textContent = '⬇ 一键填入所有段（' + data.groups.map((g) => SEG_ZH[g.seg] || g.seg).join(' / ') + '）';
+    b.onclick = () => {
+      let n = 0;
+      data.groups.forEach((g) => { if (addTagsToSeg(g.seg, g.t)) n++; });
+      showBanner(`已把 ${n} 段的内容填进①，看一下再生成`);
+    };
+    bar.appendChild(b);
+    box.appendChild(bar);
+  }
   data.groups.forEach((g) => {
     const note = '命中：' + (g.matched || []).map((m) => m.zh).join(' + ');
     box.appendChild(makeWordCard({ seg: g.seg, t: g.t, zh: data.input, note, unmatched: data.unknown }));
   });
+  if (data.unknown) {
+    const miss = document.createElement('div');
+    miss.className = 'wg-msg err';
+    miss.textContent = '这些词词库里没有：' + data.unknown + '（可以补进词库，或手动写成英文）';
+    box.appendChild(miss);
+  }
 }
 
 function makeWordCard({ seg, t, zh, note, unmatched }) {
