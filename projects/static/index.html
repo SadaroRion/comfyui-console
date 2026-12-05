@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ComfyUI 控制台</title>
+<link rel="stylesheet" href="/static/style.css?v=20261205u">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">🐋</span>
+    <b>ComfyUI 控制台</b>
+    <span class="sub">写提示词 · 调参数 · 出图</span>
+  </div>
+  <div class="status" id="status"><span class="dot"></span><span id="statusText">检查中…</span></div>
+  <div class="topright">
+    <select id="workflowSel" title="选 workflow"></select>
+    <button class="btn ghost" id="btnBuilder">🧩 提示词生成器</button>
+  </div>
+</header>
+
+<nav class="tabs" id="tabs">
+  <button class="tab active" type="button" data-tab="t2i">🖼 文生图</button>
+  <button class="tab" type="button" data-tab="i2i">🖌 图生图</button>
+  <button class="tab" type="button" data-tab="video">🎬 视频</button>
+  <button class="tab" type="button" data-tab="compare">🆚 对比</button>
+</nav>
+
+<div class="banner" id="banner" hidden></div>
+
+<main>
+  <!-- 左：写提示词 / 调参数 / 生成 -->
+  <section class="col-left">
+
+    <div class="card" data-tab="t2i i2i compare">
+      <div class="card-head"><h2>① 正向提示词</h2><span class="hint">英文逗号分隔</span></div>
+      <textarea id="prompt" rows="7" spellcheck="false"
+        placeholder="deepseek, 1girl, solo, blue hair, gradient hair, ahoge, blue eyes, fins, cetacean tail, sitting in hot spring, onsen, steam"></textarea>
+      <div class="row between">
+        <button class="btn ghost sm" id="btnNeg">负向提示词 ▾</button>
+        <span class="tip" id="charCount">0 字符</span>
+      </div>
+      <div class="sub-card" id="negBox" hidden>
+        <textarea id="negative" rows="3" spellcheck="false"></textarea>
+        <ul class="notes" id="negNotes"></ul>
+      </div>
+    </div>
+
+    <div class="card" data-tab="t2i i2i compare video">
+      <div class="card-head"><h2>② 参数</h2><span class="hint">每项都写了说明，改完可复现</span></div>
+      <div class="grid2">
+
+        <div class="prow" data-hide-for="video">
+          <label>尺寸</label>
+          <select id="sizePreset"></select>
+          <div class="row tight">
+            <input id="width" type="number" value="832" min="256" max="2048">
+            <span class="x">×</span>
+            <input id="height" type="number" value="1216" min="256" max="2048">
+          </div>
+          <p class="pnote">越大越慢；832×1216 竖图约 15 秒</p>
+        </div>
+
+        <div class="prow">
+          <label>步数</label>
+          <input id="steps" type="number" value="12" min="1" max="60">
+          <p class="pnote">turbo 模型 12 步够用；8 步更快，20 步以上收益很小</p>
+        </div>
+
+        <div class="prow">
+          <label>引导强度 CFG</label>
+          <input id="cfg" type="number" value="1.0" step="0.1" min="0.1" max="10">
+          <p class="pnote">turbo 模型必须 ≈1.0，调高容易糊</p>
+        </div>
+
+        <div class="prow">
+          <label>LoRA 权重</label>
+          <input id="lora" type="number" value="0.8" step="0.05" min="0" max="2">
+          <p class="pnote">0.8 默认；角色不够像可提到 1.0</p>
+        </div>
+
+        <div class="prow">
+          <label>采样器</label>
+          <select id="sampler"></select>
+          <p class="pnote">er_sde 最稳</p>
+        </div>
+
+        <div class="prow">
+          <label>调度器</label>
+          <select id="scheduler"></select>
+          <p class="pnote">simple 配合 turbo 模型</p>
+        </div>
+
+        <div class="prow">
+          <label>随机种子</label>
+          <div class="row tight">
+            <input id="seed" type="number" value="-1">
+            <button class="btn ghost sm" id="btnDice" title="随机一个">🎲</button>
+          </div>
+          <p class="pnote">-1 = 每次随机；填固定值可复现同一张</p>
+        </div>
+
+        <div class="prow">
+          <label>文件名标签</label>
+          <input id="tag" type="text" value="aigirl" spellcheck="false">
+          <p class="pnote">会写进输出文件名，便于回看是哪张</p>
+        </div>
+
+        <div class="prow">
+          <label>一次出几张</label>
+          <input id="batchCount" type="number" value="1" min="1" max="8" step="1">
+          <p class="pnote">1–8 张；大于 1 时自动换 seed 连跑，每张都会进历史</p>
+        </div>
+
+      </div>
+    </div>
+
+    <div class="card" id="modelCard" hidden data-tab="t2i i2i">
+      <div class="card-head">
+        <h2>🔧 模型</h2>
+        <span class="hint">换模型不用重启，这里直接选</span>
+      </div>
+      <div id="modelSlots" class="model-slots"></div>
+      <p class="pnote" id="modelHint">下拉里的东西来自你 ComfyUI 实际装了的模型。要挂自己的模型，把它放进 ComfyUI 对应目录，点「刷新模型」。</p>
+      <p class="pnote path-note" id="pathNote"></p>
+      <div class="row tight">
+        <button class="btn sm" id="btnReloadModels" type="button">刷新模型</button>
+      </div>
+    </div>
+
+
+    <div class="card" data-tab="compare">
+      <div class="card-head">
+        <h2>🆚 A/B 对比</h2>
+      </div>
+      <p class="hint">同一个 seed、同一套参数，只差末尾一个词——用来确认某个词到底起没起作用。</p>
+      <div class="prow">
+        <label>A 词</label>
+        <input id="cmpA" type="text" placeholder="例如 one-piece swimsuit" spellcheck="false">
+      </div>
+      <div class="prow">
+        <label>B 词</label>
+        <input id="cmpB" type="text" placeholder="例如 maid outfit" spellcheck="false">
+      </div>
+      <button class="btn ghost" id="btnCompare">跑对比（连出 2 张）</button>
+    </div>
+
+
+    <div class="card" data-tab="i2i">
+      <div class="card-head">
+        <h2>🖼 图生图</h2>
+      </div>
+      <p class="hint">选一张图当底子，用提示词改它。denoise 越低越像原图，越高改得越多（0.3~0.5 微调，0.6~0.8 换风格）。</p>
+      <div class="ref-box">
+        <img id="refPreview" alt="" hidden>
+        <div class="ref-empty" id="refEmpty">还没选参考图</div>
+      </div>
+      <div class="prow">
+        <label>参考图</label>
+        <input id="refFile" type="file" accept="image/*">
+        <p class="pnote">会自动缩到最长边 1024，再传给 ComfyUI</p>
+      </div>
+      <div class="prow">
+        <label>改动力度 denoise</label>
+        <input id="denoise" type="range" min="0.2" max="1" step="0.05" value="0.6">
+        <p class="pnote" id="denoiseVal">0.60</p>
+      </div>
+      <button class="btn ghost" id="btnImg2Img">用这张图重绘</button>
+    </div>
+
+    <div class="card" data-tab="video">
+      <div class="card-head">
+        <h2>🎬 视频（H3 图生视频）</h2>
+      </div>
+      <p class="hint">首帧图 + 英文运动提示词 → 出视频。一定要按「先一采验证，再超分/二采」：一采 4–6 分钟，二采要 45 分钟往上。</p>
+      <div class="ref-box">
+        <img id="vPreview" alt="" hidden>
+        <div class="ref-empty" id="vEmpty">还没选首帧图</div>
+      </div>
+      <div class="prow">
+        <label>首帧图</label>
+        <input id="vFile" type="file" accept="image/*">
+        <p class="pnote">比例要跟视频一致（横 16:9 配横图），竖图会被裁</p>
+      </div>
+      <div class="prow">
+        <label>运动提示词（英文）</label>
+        <textarea id="vPrompt" rows="4" placeholder="描述动作与镜头，按秒写：At the start, ... From around 1.5 seconds, ..."></textarea>
+        <p class="pnote">H3 只认正向描述，别写 no / without</p>
+      </div>
+      <div class="prow">
+        <label>档位</label>
+        <select id="vMode">
+          <option value="pass1" selected>一采 快速验证 · 0.2MP · 8 步 · 约 4-6 分钟</option>
+          <option value="upscale">一采 + 超分 · 0.2MP→1344x768 · 约 15-20 分钟</option>
+          <option value="pass2">二采 精修 · 0.98MP · 14 步 · 约 45-55 分钟</option>
+        </select>
+      </div>
+      <div class="prow">
+        <label>时长（秒）</label>
+        <select id="vSeconds">
+          <option value="3">3 秒</option>
+          <option value="5" selected>5 秒</option>
+          <option value="8">8 秒</option>
+          <option value="15">15 秒（更慢）</option>
+        </select>
+        <p class="pnote">时长越长越慢，先 3 秒试</p>
+      </div>
+      <button class="btn ghost" id="btnVideo">开始出视频</button>
+    </div>
+
+    <div class="card actions" data-tab="t2i">
+      <button class="btn primary" id="btnGen">开始生成</button>
+      <button class="btn ghost" id="btnBatch">批量出图</button>
+      <button class="btn ghost" id="btnSavePreset">存为参数组</button>
+      <select id="presetSel" title="载入已存的参数组"></select>
+      <button class="btn ghost sm" id="btnDelPreset" title="删除当前选中的参数组">删组</button>
+    </div>
+
+  </section>
+
+  <!-- 右：结果 + 历史 -->
+  <section class="col-right">
+    <div class="card preview-card">
+      <div class="card-head"><h2>③ 结果</h2><span class="tip" id="jobInfo"></span></div>
+      <div class="preview" id="preview"><div class="empty">还没有出图</div></div>
+      <div class="progress" id="progressWrap" hidden>
+        <div class="bar"><i id="progressBar"></i></div>
+        <div class="row between">
+          <span id="progressText">等待中…</span>
+          <button class="btn ghost sm" id="btnCancel">取消</button>
+        </div>
+      </div>
+      <div class="meta" id="resultMeta" hidden></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>历史作品</h2>
+        <div class="row tight">
+          <input class="hist-search" id="histSearch" type="search" placeholder="按标签 / seed 筛选">
+          <button class="btn ghost sm" id="btnRefresh">刷新</button>
+        </div>
+      </div>
+      <div class="history" id="history"><div class="empty sm">还没有作品</div></div>
+    </div>
+  </section>
+</main>
+
+<!-- 大图查看 -->
+<div class="lightbox" id="lightbox" hidden>
+  <div class="lb-panel">
+    <div class="lb-head">
+      <span class="lb-name" id="lbName"></span>
+      <div class="row tight">
+        <button class="btn ghost sm" id="btnLbDel">删除</button>
+        <button class="btn ghost sm" id="btnLbClose">关闭</button>
+      </div>
+    </div>
+    <img id="lbImg" alt="大图">
+        <video id="lbVideo" controls hidden></video>
+    <div class="meta" id="lbMeta"></div>
+  </div>
+</div>
+
+<!-- 提示词生成器抽屉 -->
+<aside class="drawer" id="builder" hidden>
+  <div class="drawer-head">
+    <h2>🧩 提示词生成器</h2>
+    <div class="row tight">
+      <button class="btn ghost sm" id="btnResetSeg">重置</button>
+      <button class="btn ghost sm" id="btnCloseBuilder">关闭</button>
+    </div>
+  </div>
+
+  <div class="drawer-body">
+    <p class="seghint">每段都能写词、点词库追加。下面实时拼成一条英文提示词，点「填入」送进正向框。</p>
+
+    <div class="seg">
+      <h3>画质 <span class="hint">固定前缀</span></h3>
+      <div class="chips" id="chips-quality"></div>
+      <textarea id="seg-quality" rows="2" spellcheck="false"></textarea>
+    </div>
+
+    <div class="seg">
+      <h3>角色 <span class="hint">外形骨架，换了就不是这只娘</span></h3>
+      <div class="chips" id="chips-character"></div>
+      <textarea id="seg-character" rows="3" spellcheck="false"></textarea>
+    </div>
+
+    <div class="seg">
+      <h3>服装 <span class="hint">换装只动这一段</span></h3>
+      <div class="chips" id="chips-outfit"></div>
+      <textarea id="seg-outfit" rows="2" spellcheck="false"></textarea>
+    </div>
+
+    <div class="seg">
+      <h3>动作 · 姿势 <span class="hint">独立一段；空着就由模型自由发挥</span>
+        <button class="btn sm" id="btnDetail">精细调节</button>
+      </h3>
+      <div class="chips" id="chips-action"></div>
+      <textarea id="seg-action" rows="2" spellcheck="false"></textarea>
+      <div class="detail" id="detailPanel" hidden>
+        <div class="detail-head">
+          <span>点一下加进上面的动作段，再点一次取消</span>
+          <button class="btn sm ghost" id="btnDetailClose">收起</button>
+        </div>
+        <div id="detailGroups"></div>
+      </div>
+    </div>
+
+    <div class="seg">
+      <h3>场景 <span class="hint">地点与环境（动作已挪到上一段）</span></h3>
+      <div class="chips" id="chips-scene"></div>
+      <textarea id="seg-scene" rows="2" spellcheck="false"></textarea>
+    </div>
+
+    <div class="seg">
+      <h3>光线 <span class="hint">决定氛围，要跟场景配</span></h3>
+      <div class="chips" id="chips-lighting"></div>
+      <textarea id="seg-lighting" rows="2" spellcheck="false"></textarea>
+    </div>
+  </div>
+
+  <div class="seg">
+    <h3>中文转英文 <span class="hint">打中文，自动给英文 tag 并归到对应的段</span></h3>
+    <div class="wg-row">
+      <input id="wgInput" placeholder="例如：连体泳衣 / 赛博街道雨夜 / 水手服配樱花公园">
+      <button class="btn sm" id="btnWordgen">生成</button>
+    </div>
+    <div id="wgResults" class="wg-results"></div>
+  </div>
+
+  <div class="drawer-foot">
+    <div class="composed" id="composed"></div>
+    <button class="btn primary" id="btnFill">填入正向提示词</button>
+  </div>
+</aside>
+
+<script src="/static/app.js?v=20261205u"></script>
+</body>
+</html>

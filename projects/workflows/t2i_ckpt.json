@@ -1,0 +1,48 @@
+{
+  "_说明": "单体 checkpoint 文生图（一个 .safetensors 里带 UNET+CLIP+VAE）。SD1.5 / SDXL / Pony / 多数整合包都是这种。本机目前没有单体 ckpt，下拉会是空的，这很正常。",
+  "meta": {
+    "id": "t2i_ckpt",
+    "name": "通用文生图（单体 Checkpoint）",
+    "kind": "image",
+    "prompt_prefix": "",
+    "params": {
+      "prompt": { "node": "2", "path": "inputs.text" },
+      "negative": { "node": "3", "path": "inputs.text" },
+      "width": { "node": "4", "path": "inputs.width" },
+      "height": { "node": "4", "path": "inputs.height" },
+      "seed": { "node": "5", "path": "inputs.seed" },
+      "steps": { "node": "5", "path": "inputs.steps" },
+      "cfg": { "node": "5", "path": "inputs.cfg" },
+      "sampler": { "node": "5", "path": "inputs.sampler_name" },
+      "scheduler": { "node": "5", "path": "inputs.scheduler" },
+      "filename_prefix": { "node": "7", "path": "inputs.filename_prefix" }
+    },
+    "model_slots": {
+      "ckpt": { "node": "1", "path": "inputs.ckpt_name", "label": "Checkpoint", "kind": "ckpt" }
+    },
+    "defaults": {
+      "ckpt": "",
+      "width": 832,
+      "height": 1216,
+      "steps": 20,
+      "cfg": 7.0,
+      "sampler": "euler",
+      "scheduler": "normal"
+    },
+    "size_presets": [
+      { "label": "竖图 832×1216", "width": 832, "height": 1216 },
+      { "label": "方图 1024×1024", "width": 1024, "height": 1024 },
+      { "label": "横图 1216×832", "width": 1216, "height": 832 },
+      { "label": "自定义", "width": 0, "height": 0 }
+    ]
+  },
+  "workflow": {
+    "1": { "class_type": "CheckpointLoaderSimple", "inputs": { "ckpt_name": "" } },
+    "2": { "class_type": "CLIPTextEncode", "inputs": { "text": "", "clip": ["1", 1] } },
+    "3": { "class_type": "CLIPTextEncode", "inputs": { "text": "", "clip": ["1", 1] } },
+    "4": { "class_type": "EmptyLatentImage", "inputs": { "width": 832, "height": 1216, "batch_size": 1 } },
+    "5": { "class_type": "KSampler", "inputs": { "seed": 1, "steps": 20, "cfg": 7.0, "sampler_name": "euler", "scheduler": "normal", "denoise": 1.0, "model": ["1", 0], "positive": ["2", 0], "negative": ["3", 0], "latent_image": ["4", 0] } },
+    "6": { "class_type": "VAEDecode", "inputs": { "samples": ["5", 0], "vae": ["1", 2] } },
+    "7": { "class_type": "SaveImage", "inputs": { "filename_prefix": "console", "images": ["6", 0] } }
+  }
+}

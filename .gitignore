@@ -1,0 +1,30 @@
+# ---- 本机运行时产物 ----
+outputs/
+docs/
+projects/__pycache__/
+__pycache__/
+*.pyc
+
+# ---- 本机配置与个人参数（含本地路径 / 使用习惯）----
+config.json
+projects/presets.json
+
+# ---- 本地专用扩展词典（词条与开关，永不入库）----
+projects/zh2en_local.json
+projects/local_dict.on
+
+# ---- 备份文件 ----
+*.bak
+*.bak_*
+*.orig
+*.rej
+
+# ---- 你把 ComfyUI 放进来时的模型目录（体积巨大，绝不能进仓库）----
+ComfyUI/
+
+# ---- 编辑器 / 系统 ----
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -1,0 +1,56 @@
+{
+  "_说明": "通用文生图模板：主模型 / 文本编码器 / VAE 三件分开加载。适合本机这种「没有单体 ckpt、只有分离权重」的机器。",
+  "meta": {
+    "id": "t2i_generic",
+    "name": "通用文生图（分离加载 · 可换模型）",
+    "kind": "image",
+    "prompt_prefix": "",
+    "params": {
+      "prompt": { "node": "4", "path": "inputs.text" },
+      "negative": { "node": "5", "path": "inputs.text" },
+      "width": { "node": "6", "path": "inputs.width" },
+      "height": { "node": "6", "path": "inputs.height" },
+      "seed": { "node": "7", "path": "inputs.seed" },
+      "steps": { "node": "7", "path": "inputs.steps" },
+      "cfg": { "node": "7", "path": "inputs.cfg" },
+      "sampler": { "node": "7", "path": "inputs.sampler_name" },
+      "scheduler": { "node": "7", "path": "inputs.scheduler" },
+      "filename_prefix": { "node": "9", "path": "inputs.filename_prefix" }
+    },
+    "model_slots": {
+      "unet": { "node": "1", "path": "inputs.unet_name", "label": "主模型 UNET", "kind": "unet" },
+      "clip": { "node": "2", "path": "inputs.clip_name", "label": "文本编码器 CLIP", "kind": "clip" },
+      "clip_type": { "node": "2", "path": "inputs.type", "label": "CLIP 类型", "kind": "clip_type" },
+      "vae": { "node": "3", "path": "inputs.vae_name", "label": "VAE", "kind": "vae" }
+    },
+    "defaults": {
+      "unet": "anima-turbo-v1.1.safetensors",
+      "clip": "qwen_3_06b_base.safetensors",
+      "clip_type": "qwen_image",
+      "vae": "qwen_image_vae.safetensors",
+      "width": 832,
+      "height": 1216,
+      "steps": 12,
+      "cfg": 1.0,
+      "sampler": "er_sde",
+      "scheduler": "simple"
+    },
+    "size_presets": [
+      { "label": "竖图 832×1216", "width": 832, "height": 1216 },
+      { "label": "方图 1024×1024", "width": 1024, "height": 1024 },
+      { "label": "横图 1216×832", "width": 1216, "height": 832 },
+      { "label": "自定义", "width": 0, "height": 0 }
+    ]
+  },
+  "workflow": {
+    "1": { "class_type": "UNETLoader", "inputs": { "unet_name": "anima-turbo-v1.1.safetensors", "weight_dtype": "default" } },
+    "2": { "class_type": "CLIPLoader", "inputs": { "clip_name": "qwen_3_06b_base.safetensors", "type": "qwen_image", "device": "default" } },
+    "3": { "class_type": "VAELoader", "inputs": { "vae_name": "qwen_image_vae.safetensors" } },
+    "4": { "class_type": "CLIPTextEncode", "inputs": { "text": "", "clip": ["2", 0] } },
+    "5": { "class_type": "CLIPTextEncode", "inputs": { "text": "", "clip": ["2", 0] } },
+    "6": { "class_type": "EmptyLatentImage", "inputs": { "width": 832, "height": 1216, "batch_size": 1 } },
+    "7": { "class_type": "KSampler", "inputs": { "seed": 1, "steps": 12, "cfg": 1.0, "sampler_name": "er_sde", "scheduler": "simple", "denoise": 1.0, "model": ["1", 0], "positive": ["4", 0], "negative": ["5", 0], "latent_image": ["6", 0] } },
+    "8": { "class_type": "VAEDecode", "inputs": { "samples": ["7", 0], "vae": ["3", 0] } },
+    "9": { "class_type": "SaveImage", "inputs": { "filename_prefix": "console", "images": ["8", 0] } }
+  }
+}

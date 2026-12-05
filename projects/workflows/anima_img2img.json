@@ -1,0 +1,187 @@
+{
+ "meta": {
+  "id": "anima_img2img",
+  "name": "Anima 图生图（参考图重绘）",
+  "desc": "上传一张图当底子，denoise 越低越像原图，越高改得越多。",
+  "prompt_prefix": "masterpiece, best quality, score_7, none, ",
+  "params": {
+   "prompt": {
+    "node": "4",
+    "path": "inputs.text"
+   },
+   "negative": {
+    "node": "5",
+    "path": "inputs.text"
+   },
+   "image": {
+    "node": "10",
+    "path": "inputs.image"
+   },
+   "denoise": {
+    "node": "7",
+    "path": "inputs.denoise"
+   },
+   "seed": {
+    "node": "7",
+    "path": "inputs.seed"
+   },
+   "steps": {
+    "node": "7",
+    "path": "inputs.steps"
+   },
+   "cfg": {
+    "node": "7",
+    "path": "inputs.cfg"
+   },
+   "sampler": {
+    "node": "7",
+    "path": "inputs.sampler_name"
+   },
+   "scheduler": {
+    "node": "7",
+    "path": "inputs.scheduler"
+   },
+   "lora_strength": {
+    "node": "20",
+    "path": "inputs.strength_model"
+   },
+   "filename_prefix": {
+    "node": "9",
+    "path": "inputs.filename_prefix"
+   }
+  },
+  "defaults": {
+   "steps": 12,
+   "cfg": 1.0,
+   "denoise": 0.6,
+   "sampler": "er_sde",
+   "scheduler": "simple",
+   "lora_strength": 0.8,
+   "negative": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration"
+  },
+  "size_presets": []
+ },
+ "workflow": {
+  "1": {
+   "class_type": "UNETLoader",
+   "inputs": {
+    "unet_name": "anima-turbo-v1.1.safetensors",
+    "weight_dtype": "default"
+   }
+  },
+  "2": {
+   "class_type": "CLIPLoader",
+   "inputs": {
+    "clip_name": "qwen_3_06b_base.safetensors",
+    "type": "stable_diffusion",
+    "device": "default"
+   }
+  },
+  "3": {
+   "class_type": "VAELoader",
+   "inputs": {
+    "vae_name": "qwen_image_vae.safetensors"
+   }
+  },
+  "4": {
+   "class_type": "CLIPTextEncode",
+   "inputs": {
+    "clip": [
+     "2",
+     0
+    ],
+    "text": "masterpiece, best quality, 1girl, solo"
+   }
+  },
+  "5": {
+   "class_type": "CLIPTextEncode",
+   "inputs": {
+    "clip": [
+     "2",
+     0
+    ],
+    "text": "worst quality, low quality"
+   }
+  },
+  "7": {
+   "class_type": "KSampler",
+   "inputs": {
+    "model": [
+     "20",
+     0
+    ],
+    "seed": 20261205,
+    "steps": 12,
+    "cfg": 1.0,
+    "sampler_name": "er_sde",
+    "scheduler": "simple",
+    "positive": [
+     "4",
+     0
+    ],
+    "negative": [
+     "5",
+     0
+    ],
+    "latent_image": [
+     "11",
+     0
+    ],
+    "denoise": 0.6
+   }
+  },
+  "8": {
+   "class_type": "VAEDecode",
+   "inputs": {
+    "samples": [
+     "7",
+     0
+    ],
+    "vae": [
+     "3",
+     0
+    ]
+   }
+  },
+  "9": {
+   "class_type": "SaveImage",
+   "inputs": {
+    "images": [
+     "8",
+     0
+    ],
+    "filename_prefix": "console"
+   }
+  },
+  "20": {
+   "class_type": "LoraLoaderModelOnly",
+   "inputs": {
+    "model": [
+     "1",
+     0
+    ],
+    "lora_name": "aigrils_anima_v2.safetensors",
+    "strength_model": 0.8
+   }
+  },
+  "10": {
+   "class_type": "LoadImage",
+   "inputs": {
+    "image": "example.png"
+   }
+  },
+  "11": {
+   "class_type": "VAEEncode",
+   "inputs": {
+    "pixels": [
+     "10",
+     0
+    ],
+    "vae": [
+     "3",
+     0
+    ]
+   }
+  }
+ }
+}

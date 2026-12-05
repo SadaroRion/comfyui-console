@@ -1,0 +1,5 @@
+{
+  "comfy_url": "http://127.0.0.1:8188",
+  "comfy_input": "W:/ComfyUI_windows_portable/ComfyUI/input",
+  "_说明": "复制成 config.json 改成你自己的路径。config.json 不进 git。也可以用环境变量 COMFY_URL / COMFY_INPUT 覆盖。"
+}
