@@ -265,6 +265,29 @@ def api_paths():
     }
 
 
+@app.get("/api/deep")
+def api_deep(seg: str = "", q: str = "", offset: int = 0, limit: int = 80):
+    """本地深层词典分页查询（只有 lexicon_level=deep 时才有内容）。"""
+    lv = promptkit.lexicon_level()
+    if lv != "deep":
+        return {"ok": False, "error": "深层词典没启用（projects/lexicon_level.txt 写 deep 后刷新）", "total": 0, "items": [], "counts": {}}
+    data = promptkit._load_deep()
+    counts = {k: len(v) for k, v in data.items()}
+    ql = (q or "").strip().lower()
+    items = []
+    for s2, mapping in data.items():
+        if seg and s2 != seg:
+            continue
+        for zh, t in mapping.items():
+            if ql and ql not in zh.lower() and ql not in t.lower():
+                continue
+            items.append({"seg": s2, "zh": zh, "t": t})
+    total = len(items)
+    off = max(0, int(offset or 0))
+    lim = max(1, min(300, int(limit or 80)))
+    return {"ok": True, "total": total, "offset": off, "counts": counts, "items": items[off:off + lim]}
+
+
 @app.get("/api/models")
 def api_models(force: int = 0):
     """ComfyUI 当前可用的模型清单（60 秒缓存）。换模型不用重启控制台。"""
