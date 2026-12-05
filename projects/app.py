@@ -266,8 +266,11 @@ def api_paths():
 
 
 @app.get("/api/deep")
-def api_deep(seg: str = "", q: str = "", offset: int = 0, limit: int = 80):
-    """本地深层词典分页查询（只有 lexicon_level=deep 时才有内容）。"""
+def api_deep(seg: str = "", q: str = "", offset: int = 0, limit: int = 80, random: int = 0, n: int = 5):
+    """本地深层词典分页查询（只有 lexicon_level=deep 时才有内容）。
+
+    random=1 时忽略 offset/limit，改为从当前筛选结果里随机抽 n 条。
+    """
     lv = promptkit.lexicon_level()
     if lv != "deep":
         return {"ok": False, "error": "深层词典没启用（projects/lexicon_level.txt 写 deep 后刷新）", "total": 0, "items": [], "counts": {}}
@@ -283,6 +286,11 @@ def api_deep(seg: str = "", q: str = "", offset: int = 0, limit: int = 80):
                 continue
             items.append({"seg": s2, "zh": zh, "t": t})
     total = len(items)
+    if random:
+        import random as _random
+        nn = max(1, min(50, int(n or 5)))
+        pick = _random.sample(items, nn) if total > nn else list(items)
+        return {"ok": True, "total": total, "offset": 0, "counts": counts, "items": pick, "random": True}
     off = max(0, int(offset or 0))
     lim = max(1, min(300, int(limit or 80)))
     return {"ok": True, "total": total, "offset": off, "counts": counts, "items": items[off:off + lim]}
