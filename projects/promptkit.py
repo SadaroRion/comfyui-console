@@ -503,11 +503,14 @@ def wordgen(text: str, seg_hint: str = "") -> dict:
         dic.setdefault("action", {})
         for _it in _items:
             dic["action"].setdefault(_it["zh"], _it["t"])
-    # 查词只用普通词典 + 擦边词典。
-    # 深层词典 1575 条的中文是机翻、粒度和语义都不可靠（例：睡奸 → sleep molestation），
-    # 参与自动匹配会误伤正常描述（「猫在沙发上睡觉」会被拼进不相干的词），
-    # 所以它只在深档抽屉里手动点选，不参与 wordgen 自动查词。
-    for layer in (_load_risque(),):
+    # 三层按档位叠加：普通词典 + 擦边词典 + 深层词典。
+    # 深层词典的中文是机翻、粒度粗，只让它走「精确命中」（整词相等），
+    # 不参与「包含匹配」——否则「猫在沙发上睡觉」会被拆进「睡奸」这类词条。
+    _deep = _load_deep()
+    _exact_only = set()
+    for _mapping in _deep.values():
+        _exact_only.update(_mapping.keys())
+    for layer in (_load_risque(), _deep):
         for seg, mapping in layer.items():
             dic.setdefault(seg, {})
             for zh, t in mapping.items():
@@ -552,6 +555,9 @@ def wordgen(text: str, seg_hint: str = "") -> dict:
                 piece = text[i:i + L]
                 for seg, mapping in dic.items():
                     for key, val in mapping.items():
+                        # 深层词典的词条只在精确命中时生效，这里跳过
+                        if key in _exact_only:
+                            continue
                         # 只要输入片段是词条的一部分就算命中（雪夜 → 雪夜街道、女仆 → 女仆装（原装））
                         if piece in key and (best is None or len(key) < best[3]):
                             best = (L, seg, val, len(key), key)
@@ -606,8 +612,15 @@ def wordgen(text: str, seg_hint: str = "") -> dict:
     return result
 
 
+_EMPTY_WORDS = set("在的了我你他她它们和与及或把被是在也都很就着过着了吧呢啊呀嘛")
+
+
 def _translate_item(zh_text: str) -> dict:
     """把一个中文片段翻译成英文 tag 组；失败返回空 dict。"""
+    zh_text = (zh_text or "").strip(" ，。,.!！？?、")
+    # 只剩虚词的残渣别送翻译：单个「在」会被机翻成 yes 这种完全跑偏的东西
+    if len(zh_text) <= 3 and all(c in _EMPTY_WORDS for c in zh_text):
+        return {}
     raw = translate_zh_en(zh_text)
     if not raw:
         return {}
