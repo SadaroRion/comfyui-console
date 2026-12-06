@@ -131,6 +131,22 @@ EXTRA = {
     ],
 
     # ---------------- 画质 / 风格 ----------------
+    
+    # 关系 · 接触（两人之间发生的事，写在 A 和 B 中间）
+    "relation": [
+        {"t": "hugging each other", "zh": "互相拥抱", "g": "接触"},
+        {"t": "carrying the other person", "zh": "抱着对方", "g": "接触"},
+        {"t": "one hand on the other's waist", "zh": "手放在对方腰上", "g": "接触"},
+        {"t": "holding hands", "zh": "手牵手", "g": "接触"},
+        {"t": "leaning on the other's shoulder", "zh": "靠在对方肩上", "g": "接触"},
+        {"t": "arms around the neck", "zh": "手臂环着脖子", "g": "接触"},
+        {"t": "facing each other", "zh": "面对面", "g": "对视"},
+        {"t": "looking at each other", "zh": "互相对视", "g": "对视"},
+        {"t": "standing back to back", "zh": "背对背站着", "g": "站位"},
+        {"t": "standing behind the other person", "zh": "站在对方身后", "g": "站位"},
+        {"t": "side by side", "zh": "并排站着", "g": "站位"},
+        {"t": "shielding the other person", "zh": "把对方护在身后", "g": "站位"},
+    ],
     "quality": [
         {"t": "cel shading, anime coloring", "zh": "赛璐璐", "g": "风格"},
         {"t": "thick painting, impasto", "zh": "厚涂", "g": "风格"},

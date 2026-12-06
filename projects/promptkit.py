@@ -339,6 +339,11 @@ GROUP_RULES = {
         ("科幻", r"pilot|android|cyberpunk|spacesuit|holographic|mecha"),
         ("发型", r"hair|bangs|ponytail|twintails|braid|bun|bob|ahoge|cut"),
     ],
+        "relation": [
+        ("接触", r"hug|carry|hold|hand|waist|arm|neck|kiss|lean|touch"),
+        ("对视", r"looking at|facing|gaze|eye contact"),
+        ("站位", r"back to back|behind|side by side|shield|next to"),
+    ],
     "quality": [
         ("画质", r"masterpiece|best|score|high|detail|ultra|8k|sharp"),
         ("风格", r"style|anime|realistic|paint|3d|sketch|watercolor|photo"),
@@ -635,24 +640,77 @@ def save_word(zh: str, t: str, seg: str, extra: bool = False, target_book: str =
     }
 
 
-def compose(sections: dict) -> str:
-    """后端侧的拼装（与前端逻辑一致），用于校验与「直接可用」。
+def _clean(v: str) -> str:
+    return (v or "").strip(" ,")
 
-    多人（count 里出现 2girls / 3girls / multiple / group / couple）时，
-    会把角色卡自带的 1girl / solo 去掉——否则模型只会画一个人。
+
+def _strip_solo(v: str) -> str:
+    """多人时只去掉 solo，保留 1girl / 1boy 作为「这一组属于谁」的锚点。"""
+    tags = [x.strip() for x in v.split(",")]
+    return ", ".join(x for x in tags if x and x != "solo")
+
+
+def compose(sections: dict) -> str:
+    """按「角色 A → 关系 → 角色 B → 场景」分组拼装（与前端 composePrompt 一致）。
+
+    单人：quality → count → character → outfit → action → scene → lighting
+    多人：quality → count → [A: character + outfit + action] → relation
+          → [B: character2 + outfit2 + action2] → scene → lighting
+
+    多人的判据：count 段里出现 2girls / 3girls / multiple / group / couple / 1boy，
+    或 character2 / relation / outfit2 / action2 里填了东西。
     """
-    order = ["quality", "count", "character", "character2",
-             "outfit", "action", "scene", "lighting"]
-    count = (sections.get("count") or "").strip(" ,")
-    multi = any(w in count for w in ("2girls", "3girls", "multiple", "group", "couple", "1boy"))
+    count = _clean(sections.get("count"))
+    has_b = any(_clean(sections.get(k)) for k in ("character2", "outfit2", "action2", "relation"))
+    multi = has_b or any(w in count for w in
+                         ("2girls", "3girls", "multiple", "group", "couple", "1boy"))
+
     parts = []
-    for k in order:
-        v = (sections.get(k) or "").strip(" ,")
-        if not v:
-            continue
-        if k in ("character", "character2") and multi:
-            tags = [x.strip() for x in v.split(",")]
-            v = ", ".join(x for x in tags if x and x not in ("1girl", "solo"))
+    for k in ("quality", "count"):
+        v = _clean(sections.get(k))
+        if v:
+            parts.append(v)
+
+    if not multi:
+        for k in ("character", "outfit", "action"):
+            v = _clean(sections.get(k))
+            if v:
+                parts.append(v)
+        for k in ("scene", "lighting"):
+            v = _clean(sections.get(k))
+            if v:
+                parts.append(v)
+        return ", ".join(parts)
+
+    # ---- 多人：分角色 ----
+    a = []
+    v = _clean(sections.get("character"))
+    if v:
+        a.append(_strip_solo(v))
+    for k in ("outfit", "action"):
+        v = _clean(sections.get(k))
+        if v:
+            a.append(v)
+    if a:
+        parts.append(", ".join(a))
+
+    v = _clean(sections.get("relation"))
+    if v:
+        parts.append(v)
+
+    b = []
+    v = _clean(sections.get("character2"))
+    if v:
+        b.append(_strip_solo(v))
+    for k in ("outfit2", "action2"):
+        v = _clean(sections.get(k))
+        if v:
+            b.append(v)
+    if b:
+        parts.append(", ".join(b))
+
+    for k in ("scene", "lighting"):
+        v = _clean(sections.get(k))
         if v:
             parts.append(v)
     return ", ".join(parts)

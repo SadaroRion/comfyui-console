@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ComfyUI 控制台</title>
-<link rel="stylesheet" href="/static/style.css?v=20261206f">
+<link rel="stylesheet" href="/static/style.css?v=20261206l">
 </head>
 <body>
 
@@ -307,13 +307,9 @@
     </div>
 
     <div class="seg" data-seg="character">
-      <h3>角色 <span class="hint">外形骨架，换了就不是这只娘</span></h3>
+      <h3>角色 A <span class="hint">外形骨架，换了就不是这只娘</span></h3>
       <div class="chips" id="chips-character"></div>
       <textarea id="seg-character" rows="3" spellcheck="false"></textarea>
-      <div class="row char2-row">
-        <span class="char2-label">第二个角色</span>
-        <select id="char2"><option value="">不加（只画上面这个）</option></select>
-      </div>
     </div>
 
     <div class="seg" data-seg="outfit">
@@ -335,6 +331,27 @@
         </div>
         <div id="detailGroups"></div>
       </div>
+    </div>
+
+    <div class="seg multi-only" data-seg="relation" hidden>
+      <h3>关系 · 接触 <span class="hint">谁对谁做了什么，写在两个人中间</span></h3>
+      <div class="chips" id="chips-relation"></div>
+      <textarea id="seg-relation" rows="2" spellcheck="false"
+        placeholder="例如 carrying the woman, one hand on her waist"></textarea>
+    </div>
+
+    <div class="seg multi-only" data-seg="character2" hidden>
+      <h3>角色 B <span class="hint">手填优先；下拉只是可选清单</span></h3>
+      <div class="row char2-row">
+        <span class="char2-label">从角色卡选</span>
+        <select id="char2"><option value="">不用固定角色</option></select>
+      </div>
+      <textarea id="seg-character2" rows="2" spellcheck="false"
+        placeholder="手填 B 的外形，例如 1boy, short black hair, tall, black suit"></textarea>
+      <div class="chips" id="chips-outfit2"></div>
+      <textarea id="seg-outfit2" rows="2" spellcheck="false" placeholder="B 的服装（可空）"></textarea>
+      <div class="chips" id="chips-action2"></div>
+      <textarea id="seg-action2" rows="2" spellcheck="false" placeholder="B 的动作（可空）"></textarea>
     </div>
 
     <div class="seg" data-seg="scene">
@@ -365,7 +382,7 @@
   </div>
 </aside>
 
-<script src="/static/app.js?v=20261206f"></script>
+<script src="/static/app.js?v=20261206l"></script>
   <!-- 本地深层标签抽屉：可选前端文件，不存在时 404 忽略 -->
   <link rel="stylesheet" href="/static/local_deep.css?v=1">
   <script src="/static/local_deep.js?v=1" defer></script>

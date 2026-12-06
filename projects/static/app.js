@@ -7,8 +7,9 @@ let BUILDER = null;
 let MODELS = null;   // /api/models 缓存（模型槽位下拉的选项来源）
 let CURRENT_TAB = 't2i';          // /api/builder 的数据
 let WF_META = {};            // workflowId -> meta
-const SEG = { quality: '', character: '', outfit: '', scene: '', lighting: '' };
-const SEG_NAMES = ['quality', 'count', 'character', 'outfit', 'action', 'scene', 'lighting'];
+const SEG = { quality: '', character: '', outfit: '', action: '', scene: '', lighting: '',
+  relation: '', character2: '', outfit2: '', action2: '' };
+const SEG_NAMES = ['quality', 'count', 'character', 'outfit', 'action', 'relation', 'character2', 'outfit2', 'action2', 'scene', 'lighting'];
 
 /* ---------------------------------------------------------------- 基础 */
 async function api(url, opt) {
@@ -254,7 +255,7 @@ async function loadBuilder() {
   });
 
   renderChips('quality', [{ t: d.quality, zh: '默认画质串' }].concat((d.lib && d.lib.quality) || []));
-  renderChips('count', ((d.lib && d.lib.count) || []));
+  renderChips('count', ((d.lib && d.lib.count) || []).map((x) => ({ t: x.t, zh: x.zh, keep: true })));
   const AI_KEYS = ['deepseek', 'qwen', 'glm', 'kimi', 'gpt', 'claude', 'gemini', 'grok'];
   // 角色段 = 角色卡（AI 娘 / 通用美少女）+ 身份与发型词条（西幻 / 现代 / 东方 / 科幻 / 日常 / 发型）
   const charChips = (d.chars || []).map((c) => ({
@@ -268,6 +269,9 @@ async function loadBuilder() {
   renderChar2(d.chars || []);
   renderChips('outfit', d.lib.outfit || []);
   renderChips('action', d.lib.action || []);
+  renderChips('relation', d.lib.relation || []);
+  renderChips('outfit2', d.lib.outfit || []);
+  renderChips('action2', d.lib.action || []);
   renderChips('scene', d.lib.scene || []);
   renderChips('lighting', d.lib.lighting || []);
 
@@ -322,8 +326,8 @@ function renderChipItems(seg, list, target) {
     b.title = item.t;
     b.onclick = () => {
       const ta = $('seg-' + seg);
-      if (seg === 'character') {
-        ta.value = item.t;                        // 角色是"选一个"，直接替换
+      if (item.keep || seg === 'character') {
+        ta.value = item.t;                        // keep 类（角色卡 / 人数）是"选一个"，直接替换
       } else if (hasTag(ta.value, item.t)) {
         ta.value = removeTag(ta.value, item.t);   // 已存在则移除（按 tag 精确匹配）
       } else {
@@ -669,14 +673,19 @@ function removeTag(text, tag) {
 
 /* --------- 生成器 -> 正向提示词框，实时同步（修「点了词条却没生效」） --------- */
 function syncChar2() {
-  const c2 = $('char2');
-  const opt = c2 && c2.selectedOptions ? c2.selectedOptions[0] : null;
-  SEG.character2 = (c2 && c2.value && opt && opt.dataset) ? (opt.dataset.shape || '') : '';
+  // 手填优先：手填框有内容就用它；为空才回落到下拉选的角色卡
+  const typed = ($('seg-character2') && $('seg-character2').value || '').trim();
+  if (typed) { SEG.character2 = typed; return; }
+  const sel = $('char2');
+  if (!sel || !sel.value) { SEG.character2 = ''; return; }
+  const opt = sel.selectedOptions && sel.selectedOptions[0];
+  SEG.character2 = (opt && opt.dataset.shape) || '';
 }
 
 function syncToMain() {
   if (typeof refreshDetailState === 'function') refreshDetailState();
   syncChar2();
+  if (typeof syncMultiVisibility === 'function') syncMultiVisibility();
   const text = composePrompt();
   if (!text) return;
   const box = $('prompt');
@@ -695,7 +704,7 @@ function stripSolo(text) {
   return (text || '')
     .split(',')
     .map((x) => x.trim())
-    .filter((x) => x && x !== '1girl' && x !== 'solo')
+    .filter((x) => x && x !== 'solo')
     .join(', ');
 }
 
@@ -715,24 +724,67 @@ function renderChar2(chars) {
   sel.onchange = () => { syncToMain(); };
 }
 
+function isMulti() {
+  const c = (SEG.count || '').toLowerCase();
+  const hasB = ['character2', 'outfit2', 'action2', 'relation'].some((k) => (SEG[k] || '').trim());
+  return hasB || /2girls|3girls|2people|multiple|group|couple|1boy/.test(c);
+}
+
 function composePrompt() {
   const multi = isMulti();
+  const clean = (k) => (SEG[k] || '').trim().replace(/^[,\s]+|[,\s]+$/g, '');
   const parts = [];
-  SEG_NAMES.forEach((k) => {
-    let v = (SEG[k] || '').trim().replace(/^[,\s]+|[,\s]+$/g, '');
-    if (k === 'character' && multi) {
-      v = stripSolo(v);
-      if (v) parts.push(v);
-      // 第二角色必须紧跟主角色，且同样去掉 solo
-      const v2 = stripSolo((SEG.character2 || '').trim());
-      if (v2) parts.push(v2);
-      return;
-    }
-    if (!v) return;
-    if (multi && k === 'character2') return;
-    if (v) parts.push(v);
+
+  ['quality', 'count'].forEach((k) => { const v = clean(k); if (v) parts.push(v); });
+
+  if (!multi) {
+    ['character', 'outfit', 'action', 'scene', 'lighting'].forEach((k) => {
+      const v = clean(k); if (v) parts.push(v);
+    });
+    return dedupePrompt(parts.join(', '));
+  }
+
+  // 角色 A：主体 + 服装 + 动作
+  const a = [];
+  const ca = clean('character');
+  if (ca) a.push(stripSolo(ca));
+  ['outfit', 'action'].forEach((k) => { const v = clean(k); if (v) a.push(v); });
+  if (a.length) parts.push(a.join(', '));
+
+  // 关系 / 接触
+  const rel = clean('relation');
+  if (rel) parts.push(rel);
+
+  // 角色 B：主体（手填优先，其次下拉）+ 服装 + 动作
+  const b = [];
+  const cb = clean('character2');
+  if (cb) b.push(stripSolo(cb));
+  ['outfit2', 'action2'].forEach((k) => { const v = clean(k); if (v) b.push(v); });
+  if (b.length) parts.push(b.join(', '));
+
+  ['scene', 'lighting'].forEach((k) => { const v = clean(k); if (v) parts.push(v); });
+  return dedupePrompt(parts.join(', '));
+}
+
+/** 整串去重（保序，大小写不敏感）：1girl / solo 这类重复出现会稀释权重 */
+function dedupePrompt(text) {
+  const seen = new Set();
+  const out = [];
+  String(text || '').split(',').forEach((raw) => {
+    const t = raw.trim();
+    if (!t) return;
+    const key = t.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(t);
   });
-  return parts.join(', ');
+  return out.join(', ');
+}
+
+function syncMultiVisibility() {
+  const on = isMulti();
+  document.querySelectorAll('.multi-only').forEach((el) => { el.hidden = !on; });
+  refreshSegBadges();
 }
 
 function updateComposed() {
@@ -1351,5 +1403,6 @@ function bindEvents() {
   await loadHistory();
   $('charCount').textContent = `${$('prompt').value.length} 字符`;
   switchTab(CURRENT_TAB);
+  syncMultiVisibility();
   setInterval(loadHealth, 15000);
 })();
