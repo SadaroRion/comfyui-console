@@ -503,8 +503,11 @@ def wordgen(text: str, seg_hint: str = "") -> dict:
         dic.setdefault("action", {})
         for _it in _items:
             dic["action"].setdefault(_it["zh"], _it["t"])
-    # 擦边 / 深层两层按档位叠加：normal 只有普通词典；risque 加擦边；deep 再加深层
-    for layer in (_load_risque(), _load_deep()):
+    # 查词只用普通词典 + 擦边词典。
+    # 深层词典 1575 条的中文是机翻、粒度和语义都不可靠（例：睡奸 → sleep molestation），
+    # 参与自动匹配会误伤正常描述（「猫在沙发上睡觉」会被拼进不相干的词），
+    # 所以它只在深档抽屉里手动点选，不参与 wordgen 自动查词。
+    for layer in (_load_risque(),):
         for seg, mapping in layer.items():
             dic.setdefault(seg, {})
             for zh, t in mapping.items():
@@ -580,14 +583,39 @@ def wordgen(text: str, seg_hint: str = "") -> dict:
                 b["t"] = ", ".join(m["t"] for m in b["matched"])
                 b["seg"] = _norm_seg(b.get("seg"))
                 groups.append(b)
+        # 词典没覆盖的部分，交给本地翻译兜底
+        unk_text = "".join(unknown).strip()
+        if unk_text:
+            tr = _translate_item(unk_text)
+            if tr:
+                groups.append(tr)
         result["groups"] = groups
         result["ok"] = True
         result["source"] = "split"
-        result["unknown"] = "".join(unknown)
+        result["unknown"] = "" if any(g.get("source") == "translate" for g in groups) else unk_text
     else:
-        result["unknown"] = text
-        result["error"] = "词典里没找到，结果可以手动编辑后再存"
+        tr = _translate_item(text)
+        if tr:
+            result["groups"] = [tr]
+            result["ok"] = True
+            result["source"] = "translate"
+            result["unknown"] = ""
+        else:
+            result["unknown"] = text
+            result["error"] = "词典里没找到，翻译兜底也没成功，可以手动编辑后再存"
     return result
+
+
+def _translate_item(zh_text: str) -> dict:
+    """把一个中文片段翻译成英文 tag 组；失败返回空 dict。"""
+    raw = translate_zh_en(zh_text)
+    if not raw:
+        return {}
+    tags = [en_lookup(x) or x for x in clean_english(raw)]
+    if not tags:
+        return {}
+    return {"seg": "action", "t": ", ".join(tags), "matched": [],
+            "source": "translate", "zh": zh_text, "en": raw}
 
 
 def save_word(zh: str, t: str, seg: str, extra: bool = False, target_book: str = "") -> dict:
@@ -726,3 +754,116 @@ def compose(sections: dict) -> str:
         if v:
             parts.append(v)
     return ", ".join(parts)
+
+
+# ==================== 翻译兜底（Argos Translate，离线） ====================
+# 词库没覆盖到的中文片段，交给本地翻译模型，再把译文清理成 tag。
+# 完全离线，不需要联网、不需要 key。
+
+_ARGOS = {"ready": None, "tr": None}
+
+# 译文中要丢掉的虚词（SD 提示词不认这些）
+_DROP_WORDS = {
+    "the", "a", "an", "in", "on", "under", "with", "of", "to", "at", "by", "for",
+    "from", "into", "onto", "over", "through", "and", "or", "but", "while", "as",
+    "his", "her", "their", "your", "my", "our", "its", "this", "that", "these", "those",
+    "is", "are", "was", "were", "be", "being", "been", "has", "have", "had",
+    "she", "he", "they", "we", "you", "it", "i", "them", "us",
+    "very", "quite", "just", "also", "then", "there", "here", "some", "any",
+}
+
+# 译文里常见的「人话动词」，转成 tag 时去掉或替换
+_VERB_HINTS = ("wearing", "holding", "put", "sitting", "standing", "looking",
+               "walking", "smiling", "carrying", "leaning", "facing", "taking")
+
+
+def _argos():
+    """懒加载 Argos 中英翻译器；没装或没模型就返回 None（不抛错）。"""
+    if _ARGOS["ready"] is not None:
+        return _ARGOS["tr"]
+    try:
+        from argostranslate import translate as _at
+        trans = [t for t in _at.get_installed_languages()]
+        zh = next((x for x in trans if x.code == "zh"), None)
+        en = next((x for x in trans if x.code == "en"), None)
+        if not zh or not en:
+            _ARGOS["ready"] = False
+            return None
+        _ARGOS["tr"] = zh.get_translation(en)
+        _ARGOS["ready"] = True
+        return _ARGOS["tr"]
+    except Exception:
+        _ARGOS["ready"] = False
+        return None
+
+
+def translate_zh_en(text: str) -> str:
+    """中文→英文；失败返回空字符串。"""
+    tr = _argos()
+    if not tr or not (text or "").strip():
+        return ""
+    try:
+        return (tr.translate(text.strip()) or "").strip()
+    except Exception:
+        return ""
+
+
+def clean_english(sentence: str) -> list:
+    """把译文切成 tag 列表：按标点 / 连词 / 介词切分，去掉虚词与代词。"""
+    import re as _re
+    if not sentence:
+        return []
+    s = sentence.replace("，", ",").replace("。", ".").replace("、", ",")
+    # 介词与连词都当断句点（In a white dress under a tree → white dress / tree）
+    seps = r"[.;,\n]+|\b(?:and|with|under|in|on|at|by|from|of|to|into|onto|over|through|while|as|near|beside|behind|inside)\b"
+    chunks = _re.split(seps, s, flags=_re.IGNORECASE)
+    out = []
+    seen = set()
+    for ch in chunks:
+        words = [w for w in _re.split(r"\s+", ch.strip()) if w]
+        kept = []
+        for w in words:
+            wl = w.lower().strip("()[]\"'.,")
+            if not wl or wl in _DROP_WORDS:
+                continue
+            if wl in _VERB_HINTS and not kept:
+                continue
+            kept.append(wl)
+        if not kept:
+            continue
+        phrase = " ".join(kept).strip(" .,")
+        if len(phrase) >= 3 and phrase not in seen:
+            seen.add(phrase)
+            out.append(phrase)
+    return out
+
+
+def en_lookup(fragment: str) -> str:
+    """英文片段反查词库：命中就返回词库里最匹配的**单个** tag，否则返回空串。"""
+    if not fragment:
+        return ""
+    dic = _merged_lib()
+    frag = fragment.lower().strip()
+    words = [w for w in frag.split() if len(w) >= 3]
+    if not words:
+        return ""
+    best = ""
+    best_score = 0.0
+    for seg, items in dic.items():
+        for it in items:
+            raw = it.get("t") or ""
+            if not raw:
+                continue
+            # 词条的 t 可能是一组 tag，拆开逐个比
+            for cand in [x.strip() for x in raw.split(",") if x.strip()]:
+                cl = cand.lower()
+                if cl == frag:
+                    return cand
+                if len(words) < 2:
+                    continue          # 单个词只认精确匹配，避免 glowing → glowing signs
+                hit = sum(1 for w in words if w in cl)
+                score = hit / max(1, len(words))
+                if score >= 0.75 and score > best_score:
+                    best_score = score
+                    best = cand
+    return best

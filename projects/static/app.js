@@ -508,7 +508,9 @@ function renderWordgen(data) {
     box.appendChild(bar);
   }
   data.groups.forEach((g) => {
-    const note = '命中：' + (g.matched || []).map((m) => m.zh).join(' + ');
+    const note = g.source === 'translate'
+      ? `词典没覆盖，本地翻译：${g.zh || ''} → ${(g.en || '').slice(0, 40)}`
+      : '命中：' + (g.matched || []).map((m) => m.zh).join(' + ');
     box.appendChild(makeWordCard({ seg: g.seg, t: g.t, zh: data.input, note, unmatched: data.unknown }));
   });
   if (data.unknown) {
@@ -528,6 +530,7 @@ function makeWordCard({ seg, t, zh, note, unmatched }) {
   const badge = document.createElement('span');
   badge.className = 'wg-seg';
   badge.textContent = SEG_ZH[seg] || seg;
+  if (note && note.indexOf('本地翻译') >= 0) badge.classList.add('wg-seg-trans');
   const meta = document.createElement('span');
   meta.className = 'wg-meta';
   meta.textContent = note + (unmatched ? `（没认出来：${unmatched}）` : '');

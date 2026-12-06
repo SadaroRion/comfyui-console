@@ -451,3 +451,6 @@ textarea:focus, input:focus, select:focus {
 .seg.multi-only h3::before { color: #b07fc4; }
 .seg[data-seg="character2"] textarea:first-of-type { margin-top: 6px; }
 .seg[data-seg="character2"] .char2-row { margin: 4px 0 6px; }
+
+/* 翻译兜底卡片的徽章（与词库命中区分） */
+.wg-seg-trans { background: #5b8def !important; }
