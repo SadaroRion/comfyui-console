@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ComfyUI 控制台</title>
-<link rel="stylesheet" href="/static/style.css?v=20261205z">
+<link rel="stylesheet" href="/static/style.css?v=20261206a">
 </head>
 <body>
 
@@ -82,6 +82,18 @@
           <label>LoRA 权重</label>
           <input id="lora" type="number" value="0.8" step="0.05" min="0" max="2">
           <p class="pnote">0.8 默认；角色不够像可提到 1.0</p>
+        </div>
+
+        <div class="prow">
+          <label>人物 LoRA</label>
+          <select id="loraChar"></select>
+          <p class="pnote">决定「像谁」。留空则不加载人物 LoRA</p>
+        </div>
+
+        <div class="prow">
+          <label>画风 LoRA</label>
+          <select id="loraStyle"></select>
+          <p class="pnote">决定「画成什么风格」。强度用上面的 LoRA 权重 × 0.75</p>
         </div>
 
         <div class="prow">
@@ -353,7 +365,7 @@
   </div>
 </aside>
 
-<script src="/static/app.js?v=20261205z"></script>
+<script src="/static/app.js?v=20261206a"></script>
   <!-- 本地深层标签抽屉：可选前端文件，不存在时 404 忽略 -->
   <link rel="stylesheet" href="/static/local_deep.css?v=1">
   <script src="/static/local_deep.js?v=1" defer></script>

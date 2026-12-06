@@ -113,6 +113,7 @@ async function loadModels(force) {
   } catch (e) {
     MODELS = null;
   }
+  try { fillLoraSelects(); } catch (e) { /* 下拉还没渲染就先跳过 */ }
   return MODELS;
 }
 
@@ -706,6 +707,33 @@ function updateComposed() {
 let polling = false;
 let currentPid = null;
 
+// 把 ComfyUI 的 LoRA 列表分成「人物」和「画风」两栏
+function splitLoras(list) {
+  const chars = [], styles = [], other = [];
+  (list || []).forEach(function (n) {
+    const low = String(n).toLowerCase();
+    if (/minimax|\bh3\b|turbo/.test(low)) return;      // 视频加速 LoRA 不给选
+    if (/krea|style|art|painting|anime_style/.test(low)) styles.push(n);
+    else if (/anima|whale|maid|char|person|girl|lora-/.test(low)) chars.push(n);
+    else other.push(n);
+  });
+  return { chars: chars.concat(other), styles: styles };
+}
+
+function fillLoraSelects() {
+  const elC = $('loraChar'), elS = $('loraStyle');
+  if (!elC || !elS) return;
+  const { chars, styles } = splitLoras((MODELS && MODELS.lora) || []);
+  const build = function (el, list, dflt) {
+    el.innerHTML = '<option value="">不用</option>' +
+      list.map(function (n) { return '<option value="' + n + '">' + n.replace(/\.safetensors$/i, '') + '</option>'; }).join('');
+    const hit = list.find(function (n) { return n.toLowerCase().indexOf(dflt) >= 0; });
+    el.value = hit || '';
+  };
+  build(elC, chars, 'anima');
+  build(elS, styles, 'krea');
+}
+
 function collectParams(overrides) {
   const body = {
     workflow_id: $('workflowSel').value,
@@ -719,6 +747,9 @@ function collectParams(overrides) {
     scheduler: $('scheduler').value,
     seed: +$('seed').value,
     lora_strength: +$('lora').value,
+    lora_char: ($('loraChar') || {}).value || '',
+    lora_style: ($('loraStyle') || {}).value || '',
+    lora_style_strength: Math.min(2, Math.max(0, +$('lora').value * 0.75)),
     tag: $('tag').value || 'aigirl',
     models: collectModels(),
   };

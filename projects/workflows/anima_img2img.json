@@ -48,6 +48,18 @@
    "filename_prefix": {
     "node": "9",
     "path": "inputs.filename_prefix"
+   },
+   "lora_char_name": {
+    "node": "20",
+    "path": "inputs.lora_name"
+   },
+   "lora_style_name": {
+    "node": "21",
+    "path": "inputs.lora_name"
+   },
+   "lora_style_strength": {
+    "node": "21",
+    "path": "inputs.strength_model"
    }
   },
   "defaults": {
@@ -57,7 +69,10 @@
    "sampler": "er_sde",
    "scheduler": "simple",
    "lora_strength": 0.8,
-   "negative": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration"
+   "negative": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration",
+   "lora_char": "aigrils_anima_v2.safetensors",
+   "lora_style": "aigrils_krea2_v1.safetensors",
+   "lora_style_strength": 0.6
   },
   "size_presets": []
  },
@@ -107,7 +122,7 @@
    "class_type": "KSampler",
    "inputs": {
     "model": [
-     "20",
+     "21",
      0
     ],
     "seed": 20261205,
@@ -181,6 +196,17 @@
      "3",
      0
     ]
+   }
+  },
+  "21": {
+   "class_type": "LoraLoaderModelOnly",
+   "inputs": {
+    "model": [
+     "20",
+     0
+    ],
+    "lora_name": "aigrils_krea2_v1.safetensors",
+    "strength_model": 0.6
    }
   }
  }

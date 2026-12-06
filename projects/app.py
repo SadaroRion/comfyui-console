@@ -183,6 +183,9 @@ class GenIn(BaseModel):
     scheduler: str = "simple"
     seed: int = -1
     lora_strength: float = 0.8
+    lora_char: str = ""        # 人物 LoRA 文件名（空=用模板默认）
+    lora_style: str = ""       # 画风 LoRA 文件名（空=用模板默认）
+    lora_style_strength: float = 0.6
     tag: str = ""
     image: str = ""          # 图生图 / 视频首帧：ComfyUI input 目录里的文件名
     denoise: float = 1.0     # 图生图：0~1，越小越贴原图
@@ -443,6 +446,9 @@ def api_generate(g: GenIn):
         "sampler": g.sampler,
         "scheduler": g.scheduler,
         "lora_strength": g.lora_strength,
+        "lora_char_name": (g.lora_char or meta.get("defaults", {}).get("lora_char") or ""),
+        "lora_style_name": (g.lora_style or meta.get("defaults", {}).get("lora_style") or ""),
+        "lora_style_strength": float(g.lora_style_strength),
         "image": g.image,
         "denoise": g.denoise,
         "filename_prefix": f"console_{safe_tag(params['tag'])}",
