@@ -263,7 +263,7 @@ async function loadBuilder() {
     g: AI_KEYS.indexOf(String(c.key).toLowerCase()) >= 0 ? 'AI 娘' : '通用美少女',
   }));
   (d.lib && d.lib.character ? d.lib.character : []).forEach((it) => {
-    charChips.push({ t: it.t, zh: it.zh, keep: true, g: it.g || '身份' });
+    charChips.push({ t: it.t, zh: it.zh, keep: it.g !== '发型', g: it.g || '身份' });
   });
   renderChips('character', charChips);
   renderChar2(d.chars || []);
@@ -326,8 +326,8 @@ function renderChipItems(seg, list, target) {
     b.title = item.t;
     b.onclick = () => {
       const ta = $('seg-' + seg);
-      if (item.keep || seg === 'character') {
-        ta.value = item.t;                        // keep 类（角色卡 / 人数）是"选一个"，直接替换
+      if (item.keep) {
+        ta.value = item.t;                        // keep 类（角色卡 / 身份 / 人数）是"选一个"，直接替换
       } else if (hasTag(ta.value, item.t)) {
         ta.value = removeTag(ta.value, item.t);   // 已存在则移除（按 tag 精确匹配）
       } else {
