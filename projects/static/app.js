@@ -255,7 +255,11 @@ async function loadBuilder() {
 
   renderChips('quality', [{ t: d.quality, zh: '默认画质串' }].concat((d.lib && d.lib.quality) || []));
   renderChips('count', ((d.lib && d.lib.count) || []));
-  renderChips('character', (d.chars || []).map((c) => ({ t: c.shape, zh: `${c.key}`, keep: true })));
+  const AI_KEYS = ['deepseek', 'qwen', 'glm', 'kimi', 'gpt', 'claude', 'gemini', 'grok'];
+  renderChips('character', (d.chars || []).map((c) => ({
+    t: c.shape, zh: `${c.key}`, keep: true,
+    g: AI_KEYS.indexOf(String(c.key).toLowerCase()) >= 0 ? 'AI 娘' : '通用美少女',
+  })));
   renderChar2(d.chars || []);
   renderChips('outfit', d.lib.outfit || []);
   renderChips('action', d.lib.action || []);
@@ -278,6 +282,33 @@ async function loadBuilder() {
 function renderChips(seg, list) {
   const box = $('chips-' + seg);
   box.innerHTML = '';
+
+  // 按 g 分组：先看到「方向」，再挑具体标签
+  const buckets = new Map();
+  (list || []).forEach((item) => {
+    if (!item || !item.t) return;
+    const g = item.g || '其它';
+    if (!buckets.has(g)) buckets.set(g, []);
+    buckets.get(g).push(item);
+  });
+  const flat = buckets.size <= 1;
+  buckets.forEach((items, gname) => {
+    const wrap = document.createElement('div');
+    wrap.className = 'chip-group';
+    if (!flat) {
+      const title = document.createElement('span');
+      title.className = 'chip-group-title';
+      title.textContent = gname;
+      wrap.appendChild(title);
+    }
+    renderChipItems(seg, items, wrap);
+    box.appendChild(wrap);
+  });
+}
+
+/** 把一批 chip 渲染进容器（原来的渲染逻辑，加了 target 参数） */
+function renderChipItems(seg, list, target) {
+  const box = target || $('chips-' + seg);
   list.forEach((item) => {
     if (!item || !item.t) return;
     const b = document.createElement('button');

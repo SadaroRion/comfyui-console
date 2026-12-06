@@ -304,6 +304,65 @@ def _count(dic: dict) -> int:
     return sum(len(v) for v in dic.values() if isinstance(v, dict))
 
 
+# ============ 段内分组：让人先选方向，再看具体标签 ============
+GROUP_RULES = {
+    "outfit": [
+        ("泳装", r"swim|bikini|towel"),
+        ("制服", r"uniform|maid|nurse|sailor|school|nun|police|serafuku|crop top"),
+        ("古风", r"kimono|yukata|hanfu|cheongsam|qipao|hanfu|furisode"),
+        ("日常", r"winter|pajama|nightgown|hoodie|casual|shirt|sweater|coat|blouse|dress"),
+        ("运动", r"sport|jersey|track|hoodie|sneaker"),
+        ("礼服", r"dress|gown|suit|tuxedo|blazer"),
+    ],
+    "action": [
+        ("手势", r"heart|sign|thumb|point|hand|peace|wave|arm|fingers"),
+        ("表情", r"smile|blush|tear|tongue|lip|wink|laugh|shy|pout"),
+        ("互动", r"two|kiss|hold|embrace|hug|carry|couple"),
+        ("姿势", r"sit|stand|ly(ing)?|lay|reclin|kneel|walk|jump|run|crouch|趴|坐|跪|站|躺"),
+    ],
+    "scene": [
+        ("室内", r"room|bed|cafe|bath|kitchen|library|school|classroom|office|bar|shop"),
+        ("室外", r"street|park|beach|forest|field|mountain|roof|garden|alley"),
+        ("天气", r"snow|rain|cherry|sunset|night|cloud|fog|petal|blossom"),
+        ("奇幻", r"castle|temple|ruin|cave|sky|cloud sea|star"),
+    ],
+    "lighting": [
+        ("时段", r"morning|night|dusk|dawn|sunset|midday|twilight|golden hour"),
+        ("色温", r"warm|cool|amber|golden|blue|pink|orange|purple"),
+        ("特殊", r"neon|backlight|rim|bokeh|glow|shadow|light ray|softbox|volumetric"),
+    ],
+    "quality": [
+        ("画质", r"masterpiece|best|score|high|detail|ultra|8k|sharp"),
+        ("风格", r"style|anime|realistic|paint|3d|sketch|watercolor|photo"),
+    ],
+}
+
+
+def group_of(seg: str, tag: str, zh: str = "", extra: bool = False) -> str:
+    """按英文 tag（兼顾中文名）判断它属于哪一组；判不出来就进「其它」。"""
+    low = (tag or "").lower()
+    zhx = zh or ""
+    for name, pat in GROUP_RULES.get(seg, []):
+        if re.search(pat, low):
+            return name
+    # 中文兜底
+    if seg == "outfit":
+        if any(w in zhx for w in ("泳", "浴")): return "泳装"
+        if any(w in zhx for w in ("制服", "校", "女仆", "护士")): return "制服"
+        if any(w in zhx for w in ("和服", "汉服", "旗袍", "浴衣")): return "古风"
+        if any(w in zhx for w in ("运动", "卫衣")): return "运动"
+    if extra:
+        return "私密"
+    return "其它"
+
+
+def _with_group(seg: str, items: list) -> list:
+    for it in items:
+        if "g" not in it:
+            it["g"] = group_of(seg, it.get("t", ""), it.get("zh", ""), bool(it.get("extra")))
+    return items
+
+
 def _merged_lib() -> dict:
     """内置 LIB + 用户词典，按段合并并按英文去重（同 t 只留先出现的）。"""
     merged = {k: [dict(x) for x in v] for k, v in LIB.items()}
@@ -311,11 +370,13 @@ def _merged_lib() -> dict:
         if seg not in merged or not isinstance(mapping, dict):
             continue
         seen = {x["t"] for x in merged[seg]}
+        seen_zh = {(x.get("zh") or "") for x in merged[seg]}
         for zh, t in mapping.items():
-            if not zh or not t or t in seen:
+            if not zh or not t or t in seen or zh in seen_zh:
                 continue
             merged[seg].append({"t": t, "zh": zh})
             seen.add(t)
+            seen_zh.add(zh)
     # 擦边词典（档位 >= risque）并进 chips，打 extra 标记，前端用粉色描边区分。
     # 深层词典故意不并进 chips：条目太多（上千条），只留给「中文转英文」查词用。
     for _seg in LOCAL_DICT_SEGS:
@@ -324,15 +385,19 @@ def _merged_lib() -> dict:
         if seg not in merged:
             continue
         seen = {x["t"] for x in merged[seg]}
+        seen_zh = {(x.get("zh") or "") for x in merged[seg]}
         for zh, t in mapping.items():
-            if not zh or not t or t in seen:
+            if not zh or not t or t in seen or zh in seen_zh:
                 continue
             merged[seg].append({"t": t, "zh": zh, "extra": True})
             seen.add(t)
+            seen_zh.add(zh)
 
     _detail_tags = {it["t"] for grp in ACTION_DETAIL.values() for it in grp}
     if "action" in merged:
         merged["action"] = [x for x in merged["action"] if x.get("t") not in _detail_tags]
+    for _seg, _items in merged.items():
+        _with_group(_seg, _items)
     return merged
 
 
