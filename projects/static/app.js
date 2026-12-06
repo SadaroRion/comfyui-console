@@ -746,7 +746,7 @@ let currentPid = null;
 // 把 ComfyUI 的 LoRA 列表分成「人物」和「画风」两栏
 function loraGroups(list) {
   // ComfyUI 返回的 lora_name 现在带分类前缀，例如「人物\\aigrils_anima_v2.safetensors」
-  const g = { 人物: [], 画风: [], 视频: [], 待定: [], 其它: [] };
+  const g = { 人物: [], 画风: [], 成人: [], 视频: [], 待定: [], 其它: [] };
   (list || []).forEach(function (n) {
     const p = String(n).replace(/\//g, '\\');
     const top = p.indexOf('\\') >= 0 ? p.split('\\')[0] : '';
@@ -781,8 +781,8 @@ function fillLoraSelects() {
     el.value = hit || '';
   };
 
-  build(elC, ['人物', '待定'], 'aigrils_anima');
-  build(elS, ['画风', '待定'], 'aigrils_krea2');
+  build(elC, ['人物', '成人', '待定'], 'aigrils_anima');
+  build(elS, ['画风', '成人', '待定'], 'aigrils_krea2');
 }
 
 function collectParams(overrides) {
