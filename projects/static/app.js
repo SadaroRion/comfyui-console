@@ -256,10 +256,15 @@ async function loadBuilder() {
   renderChips('quality', [{ t: d.quality, zh: '默认画质串' }].concat((d.lib && d.lib.quality) || []));
   renderChips('count', ((d.lib && d.lib.count) || []));
   const AI_KEYS = ['deepseek', 'qwen', 'glm', 'kimi', 'gpt', 'claude', 'gemini', 'grok'];
-  renderChips('character', (d.chars || []).map((c) => ({
+  // 角色段 = 角色卡（AI 娘 / 通用美少女）+ 身份与发型词条（西幻 / 现代 / 东方 / 科幻 / 日常 / 发型）
+  const charChips = (d.chars || []).map((c) => ({
     t: c.shape, zh: `${c.key}`, keep: true,
     g: AI_KEYS.indexOf(String(c.key).toLowerCase()) >= 0 ? 'AI 娘' : '通用美少女',
-  })));
+  }));
+  (d.lib && d.lib.character ? d.lib.character : []).forEach((it) => {
+    charChips.push({ t: it.t, zh: it.zh, keep: true, g: it.g || '身份' });
+  });
+  renderChips('character', charChips);
   renderChar2(d.chars || []);
   renderChips('outfit', d.lib.outfit || []);
   renderChips('action', d.lib.action || []);

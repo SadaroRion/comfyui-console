@@ -375,7 +375,8 @@ textarea:focus, input:focus, select:focus {
 
 /* ===== 抽屉紧凑化：chips 限高 + 段落可折叠 ===== */
 .drawer-body .chips {
-  max-height: 82px;
+  max-height: 132px;
+  overflow-y: auto;
   overflow-y: auto;
   padding-right: 2px;
   margin-bottom: 6px;

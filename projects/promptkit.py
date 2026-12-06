@@ -318,6 +318,7 @@ GROUP_RULES = {
         ("手势", r"heart|sign|thumb|point|hand|peace|wave|arm|fingers"),
         ("表情", r"smile|blush|tear|tongue|lip|wink|laugh|shy|pout"),
         ("互动", r"two|kiss|hold|embrace|hug|carry|couple"),
+        ("镜头", r"full body|upper body|close-up|portrait|cowboy|three-quarter|from above|from below|from behind|from side|front view|looking back|looking up|looking down|low angle|high angle|bird's eye|wide shot|medium shot|eye level|silhouette|^pov$"),
         ("姿势", r"sit|stand|ly(ing)?|lay|reclin|kneel|walk|jump|run|crouch|趴|坐|跪|站|躺"),
     ],
     "scene": [
@@ -331,11 +332,38 @@ GROUP_RULES = {
         ("色温", r"warm|cool|amber|golden|blue|pink|orange|purple"),
         ("特殊", r"neon|backlight|rim|bokeh|glow|shadow|light ray|softbox|volumetric"),
     ],
+    "character": [
+        ("西幻", r"saint|nun|knight|princess|witch|elf|dragon|angel"),
+        ("现代", r"student|office|barista|idol|nurse|photographer|painter|singer"),
+        ("东方", r"miko|kimono|katana|qipao|hanfu|taoist|chinese"),
+        ("科幻", r"pilot|android|cyberpunk|spacesuit|holographic|mecha"),
+        ("发型", r"hair|bangs|ponytail|twintails|braid|bun|bob|ahoge|cut"),
+    ],
     "quality": [
         ("画质", r"masterpiece|best|score|high|detail|ultra|8k|sharp"),
         ("风格", r"style|anime|realistic|paint|3d|sketch|watercolor|photo"),
     ],
 }
+
+
+# 扩展词库（SFW）：从 library_extra.py 读，按段追加并按英文去重
+def _merge_extra():
+    try:
+        from library_extra import EXTRA  # 同目录
+    except Exception:
+        return
+    for seg, items in (EXTRA or {}).items():
+        LIB.setdefault(seg, [])
+        seen = {x["t"] for x in LIB[seg]}
+        for it in items:
+            t = (it or {}).get("t")
+            if not t or t in seen:
+                continue
+            LIB[seg].append(dict(it))
+            seen.add(t)
+
+
+_merge_extra()
 
 
 def group_of(seg: str, tag: str, zh: str = "", extra: bool = False) -> str:
