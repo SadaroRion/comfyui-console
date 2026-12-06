@@ -34,6 +34,17 @@ LEVEL_FILE = os.path.join(_HERE, "lexicon_level.txt")
 LEVELS = ("normal", "risque", "deep")
 LOCAL_DICT_SEGS = ("quality", "outfit", "action", "scene", "lighting")
 
+# 词典里出现的其它段名 → 界面上真正能填的段
+# attr（属性兜底段）没有单独的格子，并入动作 · 姿势
+_SEG_ALIAS = {"attr": "action", "relation": "action", "character": "action", "count": "action"}
+
+
+def _norm_seg(seg: str) -> str:
+    """把词典段名翻译成界面段名；认不出就退回 action。"""
+    s = (seg or "").strip()
+    s = _SEG_ALIAS.get(s, s)
+    return s if s in LOCAL_DICT_SEGS else "action"
+
 # ---- 风险拦截规则（出图前检查提示词）----
 # 规则文件：projects/risk_rules.json  → 改完不用重启，下次出图即生效
 RISK_RULES = os.path.join(_HERE, "risk_rules.json")
@@ -505,7 +516,7 @@ def wordgen(text: str, seg_hint: str = "") -> dict:
     for seg, mapping in dic.items():
         if text in mapping:
             result["groups"] = [{
-                "seg": seg,
+                "seg": _norm_seg(seg),
                 "t": mapping[text],
                 "matched": [{"zh": text, "t": mapping[text]}],
             }]
@@ -562,10 +573,12 @@ def wordgen(text: str, seg_hint: str = "") -> dict:
             if seg in buckets:
                 b = buckets[seg]
                 b["t"] = ", ".join(m["t"] for m in b["matched"])
+                b["seg"] = _norm_seg(b.get("seg"))
                 groups.append(b)
         for seg, b in buckets.items():
             if seg not in order:
                 b["t"] = ", ".join(m["t"] for m in b["matched"])
+                b["seg"] = _norm_seg(b.get("seg"))
                 groups.append(b)
         result["groups"] = groups
         result["ok"] = True
@@ -585,11 +598,10 @@ def save_word(zh: str, t: str, seg: str, extra: bool = False, target_book: str =
     """
     zh = (zh or "").strip()
     t = (t or "").strip().strip(",")
-    seg = (seg or "").strip()
+    seg = _norm_seg(seg)
     if not zh or not t:
         return {"ok": False, "error": "中文和英文都不能空"}
-    if seg not in LOCAL_DICT_SEGS:
-        return {"ok": False, "error": "段不对，只能是 quality/outfit/action/scene/lighting"}
+
 
     book = (target_book or "").strip().lower()
     if not book:
