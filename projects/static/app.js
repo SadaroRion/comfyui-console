@@ -328,10 +328,17 @@ function renderChipItems(seg, list, target) {
       const ta = $('seg-' + seg);
       if (item.keep) {
         ta.value = item.t;                        // keep 类（角色卡 / 身份 / 人数）是"选一个"，直接替换
-      } else if (hasTag(ta.value, item.t)) {
-        ta.value = removeTag(ta.value, item.t);   // 已存在则移除（按 tag 精确匹配）
+      } else if (entryOn(ta.value, item.t)) {
+        let v = ta.value;                         // 整组都在 → 整组移除
+        entryTags(item.t).forEach((p) => { v = removeTag(v, p); });
+        ta.value = v;
       } else {
-        ta.value = [ta.value.trim(), item.t].filter(Boolean).join(', ');
+        const cur = splitTags(ta.value);          // 缺的补上，已有的不重复
+        const lower = new Set(cur.map((x) => x.toLowerCase()));
+        entryTags(item.t).forEach((p) => {
+          if (!lower.has(p.toLowerCase())) { lower.add(p.toLowerCase()); cur.push(p); }
+        });
+        ta.value = cur.join(', ');
       }
       SEG[seg] = ta.value.trim();
       syncChipState(seg);
@@ -654,7 +661,7 @@ function renderChipsFromLib(lib) {
 function syncChipState(seg) {
   const ta = $('seg-' + seg);
   document.querySelectorAll('#chips-' + seg + ' .chip').forEach((c) => {
-    c.classList.toggle('on', !!c.title && ta.value.includes(c.title));
+    c.classList.toggle('on', !!c.title && entryOn(ta.value, c.title));
   });
 }
 
@@ -669,6 +676,15 @@ function hasTag(text, tag) {
 function removeTag(text, tag) {
   const t = (tag || '').toLowerCase();
   return splitTags(text).filter((x) => x.toLowerCase() !== t).join(', ');
+}
+
+/* 一个词条可能含多个 tag（如 white winter coat, fur trim, ...），按整组判断 */
+function entryTags(tag) {
+  return String(tag || '').split(',').map((s) => s.trim()).filter(Boolean);
+}
+function entryOn(text, tag) {
+  const parts = entryTags(tag);
+  return parts.length > 0 && parts.every((p) => hasTag(text, p));
 }
 
 /* --------- 生成器 -> 正向提示词框，实时同步（修「点了词条却没生效」） --------- */
