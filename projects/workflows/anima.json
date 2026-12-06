@@ -71,8 +71,8 @@
    "scheduler": "simple",
    "lora_strength": 0.8,
    "negative": "worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, chromatic aberration",
-   "lora_char": "aigrils_anima_v2.safetensors",
-   "lora_style": "aigrils_krea2_v1.safetensors",
+   "lora_char": "人物\\aigrils_anima_v2.safetensors",
+   "lora_style": "画风\\aigrils_krea2_v1.safetensors",
    "lora_style_strength": 0.6
   },
   "size_presets": [
@@ -205,7 +205,7 @@
      "1",
      0
     ],
-    "lora_name": "aigrils_anima_v2.safetensors",
+    "lora_name": "人物\\aigrils_anima_v2.safetensors",
     "strength_model": 0.8
    }
   },
@@ -216,7 +216,7 @@
      "20",
      0
     ],
-    "lora_name": "aigrils_krea2_v1.safetensors",
+    "lora_name": "画风\\aigrils_krea2_v1.safetensors",
     "strength_model": 0.6
    }
   }
